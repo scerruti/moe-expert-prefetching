@@ -53,7 +53,7 @@ def main():
                 f"requirements/{profile}.lock",
             ]
             if profile == "cpu":
-                command.extend(["--torch-backend", "cpu", "--emit-index-url"])
+                command.extend(["--torch-backend", "cpu", "--emit-index-url", "--emit-find-links"])
             subprocess.run(command, cwd=root, check=True, timeout=300)
         data = {
             "python": "3.13",

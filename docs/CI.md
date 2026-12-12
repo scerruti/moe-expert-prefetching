@@ -21,13 +21,14 @@ Reports and environment details are retained as artifacts for 14 days.
 
 The three hashed locks target Python 3.13 on Linux x86_64. `requirements.txt` retains
 the project's existing pins, including transformers 4.45.0. CPU torch wheels use
-the PyTorch CPU index; the GPU lock uses the normal PyPI environment.
+the official torch and torchvision wheel pages, retained as `--find-links` in
+the lock; the GPU lock uses the normal PyPI environment.
 
 ```bash
 python -m pip install --require-hashes -r requirements/ci-tools.lock
 python scripts/update_locks.py --check
 python scripts/audit_dependencies.py requirements/ci-tools.lock requirements/cpu.lock requirements/gpu.lock
-python -m pip install --require-hashes --extra-index-url https://download.pytorch.org/whl/cpu -r requirements/cpu.lock
+python -m pip install --require-hashes -r requirements/cpu.lock
 python -m pip check
 python scripts/run_tests.py unit
 python scripts/run_tests.py integration

@@ -89,6 +89,15 @@ def test_stale_lock_or_changed_pin_fails(tmp_path):
         path.write_text("fixture")
 
 
+def test_cpu_lock_retains_the_index_needed_for_cpu_builds():
+    lock = (ROOT / "requirements/cpu.lock").read_text()
+    assert "torch==2.15.0+cpu" in lock
+    assert "torchvision==0.29.2+cpu" in lock
+    header = lock.split("\n\n", 1)[0]
+    assert "--find-links https://download.pytorch.org/whl/cpu/torch/" in header
+    assert "--find-links https://download.pytorch.org/whl/cpu/torchvision/" in header
+
+
 def test_workflow_order_and_failure_gate_execute_real_policy():
     workflow = yaml.safe_load((ROOT / ".github/workflows/cpu-tests.yml").read_text())
     assert "pull_request_target" not in workflow["on"]

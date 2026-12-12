@@ -50,7 +50,7 @@ jobs:
     - uses: ./.github/actions/setup-ci
     - name: Install audited CPU environment
       run: |-
-        python -m pip install --require-hashes --extra-index-url https://download.pytorch.org/whl/cpu -r requirements/cpu.lock
+        python -m pip install --require-hashes -r requirements/cpu.lock
         python -m pip check
     - run: python scripts/run_tests.py unit
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -71,7 +71,7 @@ jobs:
     - uses: ./.github/actions/setup-ci
     - name: Install audited CPU environment
       run: |-
-        python -m pip install --require-hashes --extra-index-url https://download.pytorch.org/whl/cpu -r requirements/cpu.lock
+        python -m pip install --require-hashes -r requirements/cpu.lock
         python -m pip check
     - run: python scripts/run_tests.py integration
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -92,7 +92,7 @@ jobs:
     - uses: ./.github/actions/setup-ci
     - name: Install audited CPU environment
       run: |-
-        python -m pip install --require-hashes --extra-index-url https://download.pytorch.org/whl/cpu -r requirements/cpu.lock
+        python -m pip install --require-hashes -r requirements/cpu.lock
         python -m pip check
     - run: python scripts/run_tests.py e2e
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

@@ -3,11 +3,11 @@
   "platform": "x86_64-unknown-linux-gnu",
   "sha256": {
     "requirements.txt": "65efbb08f7c35e9d65871939269c44b8a58f7a0b78fda1e0b710a67ad4f4d736",
-    "scripts/update_locks.py": "ecf8826f572ec1e06d0da185eccc1a831d1bc653863269c54f02038fd33f7fc6",
+    "scripts/update_locks.py": "f82f48340b9da1b17e7b4e0516d178bbf3be49f3cfe6f67610880102a4b5358e",
     "requirements/ci-tools.in": "ed999cd54343880eb62fc14d47f5b75bd5fe252ad3b7a2190686cbb9e3e91d36",
     "requirements/ci-tools.lock": "26a4e2824f929b447fe96cef91d532fa0b78d99a4bf14f459a4ec60abdd3f90d",
-    "requirements/cpu.in": "69c65f7998ef21ec2b7edc38a7362e1d41478293410311c4617ab2b4d61d8bf4",
-    "requirements/cpu.lock": "0e8c6835e5146fa45d67cdd8201b09505411949fe9f534acfc4bc8b3ce7f164e",
+    "requirements/cpu.in": "29d29eeae1fc3cb26184dab0877e92e5aad06c2b8336d2a6535452105fac6e88",
+    "requirements/cpu.lock": "47e5407fe852512f015a41d489383f3c5153a49c3b661dc14e955cfc8b739fff",
     "requirements/gpu.in": "69c65f7998ef21ec2b7edc38a7362e1d41478293410311c4617ab2b4d61d8bf4",
     "requirements/gpu.lock": "ba61039e9ddd84222b9e74dc43ad7e7709654416d9b7bf2e5aaaed0207cda057"
   }
