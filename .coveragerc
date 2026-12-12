@@ -1,0 +1,6 @@
+[run]
+omit =
+    */test_*.py
+    */conftest.py
+    */routing_test_helpers.py
+patch = subprocess

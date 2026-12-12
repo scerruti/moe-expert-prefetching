@@ -1,0 +1,264 @@
+{
+  "package": "transformers",
+  "version": "4.45.0",
+  "reviewed_on": "2026-12-12",
+  "remove_in": "https://github.com/scerruti/moe-expert-prefetching/issues/124",
+  "advisories": {
+    "PYSEC-2025-217": {
+      "severity": "high",
+      "source": "https://osv.dev/vulnerability/PYSEC-2025-217",
+      "aliases": [
+        "CVE-2025-14929"
+      ],
+      "scores": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.0/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H"
+        }
+      ],
+      "cvss_score": 7.8
+    },
+    "PYSEC-2026-1982": {
+      "severity": "medium",
+      "source": "https://github.com/advisories/GHSA-6rvg-6v2m-4j46",
+      "aliases": [
+        "CVE-2024-12720",
+        "GHSA-6rvg-6v2m-4j46"
+      ]
+    },
+    "PYSEC-2026-1984": {
+      "severity": "medium",
+      "source": "https://github.com/advisories/GHSA-fpwr-67px-3qhx",
+      "aliases": [
+        "GHSA-fpwr-67px-3qhx",
+        "CVE-2025-1194"
+      ]
+    },
+    "PYSEC-2024-227": {
+      "severity": "high",
+      "source": "https://github.com/advisories/GHSA-qxrp-vhvm-j765",
+      "aliases": [
+        "CVE-2024-11392",
+        "GHSA-qxrp-vhvm-j765"
+      ]
+    },
+    "PYSEC-2024-229": {
+      "severity": "high",
+      "source": "https://github.com/advisories/GHSA-hxxf-235m-72v3",
+      "aliases": [
+        "GHSA-hxxf-235m-72v3",
+        "CVE-2024-11394"
+      ]
+    },
+    "PYSEC-2024-228": {
+      "severity": "high",
+      "source": "https://github.com/advisories/GHSA-wrfc-pvp9-mr9g",
+      "aliases": [
+        "CVE-2024-11393",
+        "GHSA-wrfc-pvp9-mr9g"
+      ]
+    },
+    "PYSEC-2025-40": {
+      "severity": "medium",
+      "source": "https://github.com/advisories/GHSA-qq3j-4f4f-9583",
+      "aliases": [
+        "GHSA-qq3j-4f4f-9583",
+        "CVE-2025-2099"
+      ]
+    },
+    "PYSEC-2026-1987": {
+      "severity": "medium",
+      "source": "https://github.com/advisories/GHSA-q2wp-rjmx-x6x9",
+      "aliases": [
+        "CVE-2025-3263",
+        "GHSA-q2wp-rjmx-x6x9"
+      ]
+    },
+    "PYSEC-2026-1985": {
+      "severity": "medium",
+      "source": "https://github.com/advisories/GHSA-jjph-296x-mrcr",
+      "aliases": [
+        "GHSA-jjph-296x-mrcr",
+        "CVE-2025-3264"
+      ]
+    },
+    "PYSEC-2026-1986": {
+      "severity": "low",
+      "source": "https://github.com/advisories/GHSA-phhr-52qp-3mj4",
+      "aliases": [
+        "CVE-2025-3777",
+        "GHSA-phhr-52qp-3mj4"
+      ]
+    },
+    "PYSEC-2026-1977": {
+      "severity": "medium",
+      "source": "https://github.com/advisories/GHSA-37mw-44qp-f5jm",
+      "aliases": [
+        "GHSA-37mw-44qp-f5jm",
+        "CVE-2025-3933"
+      ]
+    },
+    "PYSEC-2026-1983": {
+      "severity": "medium",
+      "source": "https://github.com/advisories/GHSA-9356-575x-2w9m",
+      "aliases": [
+        "GHSA-9356-575x-2w9m",
+        "CVE-2025-5197"
+      ]
+    },
+    "PYSEC-2026-1981": {
+      "severity": "medium",
+      "source": "https://github.com/advisories/GHSA-59p9-h35m-wg4g",
+      "aliases": [
+        "CVE-2025-6638",
+        "GHSA-59p9-h35m-wg4g"
+      ]
+    },
+    "PYSEC-2026-1988": {
+      "severity": "medium",
+      "source": "https://github.com/advisories/GHSA-rcv9-qm8p-9p6j",
+      "aliases": [
+        "GHSA-rcv9-qm8p-9p6j",
+        "CVE-2025-6051"
+      ]
+    },
+    "PYSEC-2026-1980": {
+      "severity": "medium",
+      "source": "https://github.com/advisories/GHSA-4w7r-h757-3r74",
+      "aliases": [
+        "GHSA-4w7r-h757-3r74",
+        "CVE-2025-6921"
+      ]
+    },
+    "PYSEC-2026-2288": {
+      "severity": "medium",
+      "source": "https://github.com/advisories/GHSA-69w3-r845-3855",
+      "aliases": [
+        "CVE-2026-1839",
+        "GHSA-69w3-r845-3855"
+      ]
+    },
+    "PYSEC-2025-214": {
+      "severity": "high",
+      "source": "https://osv.dev/vulnerability/PYSEC-2025-214",
+      "aliases": [
+        "CVE-2025-14926"
+      ],
+      "scores": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.0/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H"
+        }
+      ],
+      "cvss_score": 7.8
+    },
+    "PYSEC-2025-218": {
+      "severity": "high",
+      "source": "https://osv.dev/vulnerability/PYSEC-2025-218",
+      "aliases": [
+        "CVE-2025-14930"
+      ],
+      "scores": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.0/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H"
+        }
+      ],
+      "cvss_score": 7.8
+    },
+    "PYSEC-2025-211": {
+      "severity": "high",
+      "source": "https://osv.dev/vulnerability/PYSEC-2025-211",
+      "aliases": [
+        "CVE-2025-14920"
+      ],
+      "scores": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.0/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H"
+        }
+      ],
+      "cvss_score": 7.8
+    },
+    "PYSEC-2025-212": {
+      "severity": "high",
+      "source": "https://osv.dev/vulnerability/PYSEC-2025-212",
+      "aliases": [
+        "CVE-2025-14921"
+      ],
+      "scores": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.0/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H"
+        }
+      ],
+      "cvss_score": 7.8
+    },
+    "PYSEC-2025-213": {
+      "severity": "high",
+      "source": "https://osv.dev/vulnerability/PYSEC-2025-213",
+      "aliases": [
+        "CVE-2025-14924"
+      ],
+      "scores": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.0/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H"
+        }
+      ],
+      "cvss_score": 7.8
+    },
+    "PYSEC-2025-215": {
+      "severity": "high",
+      "source": "https://osv.dev/vulnerability/PYSEC-2025-215",
+      "aliases": [
+        "CVE-2025-14927"
+      ],
+      "scores": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.0/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H"
+        }
+      ],
+      "cvss_score": 7.8
+    },
+    "PYSEC-2025-216": {
+      "severity": "high",
+      "source": "https://osv.dev/vulnerability/PYSEC-2025-216",
+      "aliases": [
+        "CVE-2025-14928"
+      ],
+      "scores": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.0/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H"
+        }
+      ],
+      "cvss_score": 7.8
+    },
+    "PYSEC-2026-2289": {
+      "severity": "high",
+      "source": "https://github.com/advisories/GHSA-29pf-2h5f-8g72",
+      "aliases": [
+        "GHSA-29pf-2h5f-8g72",
+        "CVE-2026-4372"
+      ]
+    },
+    "PYSEC-2026-2290": {
+      "severity": "high",
+      "source": "https://github.com/advisories/GHSA-fgcw-684q-jj6r",
+      "aliases": [
+        "GHSA-fgcw-684q-jj6r",
+        "CVE-2026-5241"
+      ]
+    },
+    "PYSEC-2026-3929": {
+      "severity": "high",
+      "source": "https://github.com/advisories/GHSA-xrqw-3rrv-vx5w",
+      "aliases": [
+        "GHSA-xrqw-3rrv-vx5w",
+        "CVE-2026-9856"
+      ]
+    }
+  }
+}
