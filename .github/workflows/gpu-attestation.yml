@@ -1,0 +1,81 @@
+name: Record reviewed GPU result
+'on':
+  workflow_dispatch:
+    inputs:
+      pull_request:
+        description: PR number whose current head was tested
+        required: true
+        type: string
+      tested_sha:
+        description: Full commit SHA recorded by run_gpu_tests.sh
+        required: true
+        type: string
+      result:
+        description: Reviewed GPU suite result
+        required: true
+        type: choice
+        options: [success, failure, error]
+      evidence_url:
+        description: HTTPS link to logs, environment, SHA and result
+        required: true
+        type: string
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+concurrency:
+  group: gpu-attestation-${{ inputs.pull_request }}
+  cancel-in-progress: false
+jobs:
+  attest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Validate current PR head and record reviewed evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR: ${{ inputs.pull_request }}
+          TESTED_SHA: ${{ inputs.tested_sha }}
+          RESULT: ${{ inputs.result }}
+          EVIDENCE: ${{ inputs.evidence_url }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from urllib.parse import urlsplit
+          from urllib.request import Request, urlopen
+
+          def attest(env, api):
+              pr, sha, result = env['PR'], env['TESTED_SHA'], env['RESULT']
+              evidence = urlsplit(env['EVIDENCE'])
+              if not re.fullmatch(r'[1-9][0-9]*', pr):
+                  raise ValueError('Expected a PR number')
+              if not re.fullmatch(r'[0-9a-f]{40}', sha):
+                  raise ValueError('Expected a full tested commit SHA')
+              if result not in {'success', 'failure', 'error'}:
+                  raise ValueError('Invalid GPU result')
+              if evidence.scheme != 'https' or not evidence.hostname or evidence.username or evidence.password:
+                  raise ValueError('Evidence must have an HTTPS URL without credentials')
+              pull = api('/pulls/' + pr)
+              if pull['head']['sha'] != sha or pull['state'] != 'open':
+                  raise ValueError('Tested SHA must match the current head of an open PR')
+              return api('/statuses/' + sha, {
+                  'context': 'gpu-tests', 'state': result, 'target_url': env['EVIDENCE'],
+                  'description': 'Reviewed GPU result; inspect linked evidence',
+              })
+
+          def api(path, payload=None):
+              request = Request(
+                  'https://api.github.com/repos/' + os.environ['REPOSITORY'] + path,
+                  data=None if payload is None else json.dumps(payload).encode(),
+                  headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN'],
+                           'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json'},
+              )
+              with urlopen(request, timeout=30) as response:
+                  return json.load(response)
+
+          if __name__ == '__main__':
+              attest(os.environ, api)
+          PY
