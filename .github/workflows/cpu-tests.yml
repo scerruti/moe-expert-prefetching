@@ -29,7 +29,6 @@ jobs:
     - name: Validate locks, audit dependencies and scan production source
       run: |
         set -euo pipefail
-        exit 1 # Intentional predecessor failure for #123 validation.
         python scripts/update_locks.py --check
         python scripts/audit_dependencies.py requirements/ci-tools.lock requirements/cpu.lock requirements/gpu.lock
         bandit -r phase_1/scripts phase_2 scripts --exclude '*/test_*.py,*/conftest.py,*/routing_test_helpers.py' --severity-level medium --confidence-level medium -f json -o reports/bandit.json
