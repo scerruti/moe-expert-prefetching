@@ -65,7 +65,6 @@ def test_hook_registration_and_firing(qwen_model):
     logger.info(f"✅ Hooks fired and captured {len(routing_events)} routing events")
 
     capture.cleanup()
-    return True
 
 
 def test_routing_data_format(qwen_model):
@@ -112,7 +111,6 @@ def test_routing_data_format(qwen_model):
     logger.info(f"✅ All routing data structures valid")
 
     capture.cleanup()
-    return routing_data
 
 
 def test_token_layer_routing_extraction(qwen_model):
@@ -162,7 +160,6 @@ def test_token_layer_routing_extraction(qwen_model):
     logger.info(f"✅ Token-layer routing structure valid")
 
     capture.cleanup()
-    return routing_data
 
 
 def test_no_memory_leaks(qwen_model):
@@ -173,7 +170,7 @@ def test_no_memory_leaks(qwen_model):
 
     if not torch.cuda.is_available():
         logger.warning("⚠️  CUDA not available, skipping GPU memory test")
-        return True
+        return
 
     initial_memory = torch.cuda.memory_allocated()
     logger.info(f"Initial GPU memory: {initial_memory / 1e9:.2f} GB")
@@ -206,7 +203,6 @@ def test_no_memory_leaks(qwen_model):
     logger.info(f"Final GPU memory: {final_memory / 1e9:.2f} GB")
 
     logger.info(f"✅ Forward pass completed without excessive memory growth")
-    return True
 
 
 def test_end_to_end_pipeline(qwen_model):
@@ -236,7 +232,6 @@ def test_end_to_end_pipeline(qwen_model):
         )
 
     logger.info(f"✅ End-to-end pipeline successful")
-    return routing_data
 
 
 def test_pipeline_function_reuses_a_given_model(monkeypatch):
@@ -340,7 +335,6 @@ def test_integration_with_tokenizer(qwen_model):
         logger.info(f"✅ Prompt {prompt_idx}: {actual_tokens}/{expected_tokens} tokens with routing data")
 
     capture.cleanup()
-    return True
 
 
 def main():
