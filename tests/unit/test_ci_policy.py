@@ -120,3 +120,23 @@ def test_workflow_order_and_failure_gate_execute_real_policy():
     )
     assert result.returncode == 1
     assert "security" in result.stderr
+
+
+def test_security_stage_fails_on_a_silent_except(tmp_path):
+    steps = yaml.safe_load((ROOT / ".github/workflows/cpu-tests.yml").read_text())["jobs"]["security"]["steps"]
+    commands = [line.split() for step in steps for line in step.get("run", "").splitlines()]
+    scan = next(words for words in commands if words[:1] == ["bandit"] and "B110" in words)
+    assert "--severity-level" not in scan and "--confidence-level" not in scan
+    assert scan[scan.index("B110") - 1] == "-t"
+    for target in ("phase_1/scripts", "phase_2", "scripts"):
+        assert target in scan
+
+    def run(body):
+        source = tmp_path / "module.py"
+        source.write_text(body)
+        return subprocess.run([sys.executable, "-m", "bandit", "-q", "-t", "B110", str(source)],
+                              capture_output=True, text=True, timeout=60)
+
+    silent = run("try:\n    value = 1\nexcept Exception:\n    pass\n")
+    assert silent.returncode == 1 and "B110" in silent.stdout
+    assert run("try:\n    value = 1\nexcept Exception:\n    raise\n").returncode == 0

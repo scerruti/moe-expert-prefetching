@@ -54,6 +54,10 @@ The raw audit findings and the exception matches remain in the uploaded reports.
 exception as part of the separately validated upgrade.
 
 Bandit scans production Python at medium severity and confidence or higher.
+A second Bandit pass runs only `B110` (`try/except/pass`) with no severity
+filter. Bandit rates that check low, so the first pass alone would let it
+through. It is one of the CI enforcements of the failure-behaviour standard
+([#131](https://github.com/scerruti/moe-expert-prefetching/issues/131)).
 Model and dataset downloads use verified immutable Hub revisions. Both dataset
 revisions match the data used for the baseline tests. Each model's weights and
 tokenizer use the same revision. The grouping script writes its final JSON in
