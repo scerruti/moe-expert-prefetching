@@ -1,12 +1,16 @@
 # GSM8K Grouping Algorithm Development Process
 
+> **Historical experiment notes.** The [grouping proposal](GROUPING_STRATEGY.md)
+> is optional Phase 2 analysis. The saved groups cover only the training split,
+> so the proposed train/test ratio below was never evaluated.
+
 ## Problem Statement
 Divide GSM8K dataset (7,473 training samples) into ~8 balanced groups by meaningful mathematical characteristics. Each group should maintain approximately 85/15 train/test ratio.
 
 ## Acceptance Criteria
 1. ✓ All samples assigned to a group
 2. ✓ Groups reasonably balanced (soft constraint on size variance)
-3. ✓ Train/test proportions maintained in each group
+3. Train/test proportions maintained in each group (unverified)
 4. ✓ Structured output with group metadata
 5. ✓ Validation script to verify criteria
 
@@ -145,7 +149,7 @@ Range: 2-71 operands per problem
 
 ### Iteration Results Summary
 
-| Iteration | Approach | Variance | Groups | Status |
+| Iteration | Approach | Largest / smallest group | Groups | Status |
 |-----------|----------|----------|--------|--------|
 | 1 | Operators only | 462.89x | 6 | ❌ Too skewed |
 | 2 | Feature analysis | - | - | ✓ Exploration |
@@ -161,13 +165,13 @@ Range: 2-71 operands per problem
 **Features:**
 - Groups based on: reasoning steps (2, 3-4, 5+), magnitude ranges (<10, 10-100, 100-1000, >1000), operand counts
 - Operand count refinement applied only to 3-4 step groups (the dominant category)
-- Greedy assignment of categories to groups minimizes variance
+- The script assigns categories in descending order of size, each time choosing the smallest group so far.
 
 **Output:**
 - 8 groups across 7,473 training samples
 - Size range: 665-1,703 samples per group
 - Average group size: 934 samples
-- Variance: 2.56x (acceptable for soft constraint)
+- The largest group is 2.56 times the size of the smallest.
 - Structured JSON with all metadata and sample indices
 
 ### Group Composition
@@ -180,44 +184,30 @@ Range: 2-71 operands per problem
 | 3 | 5+ steps, 100-1000 magnitude | 721 | 9.6% |
 | 4 | 2 steps, 100-1000 magnitude + 3-4 steps, 100-1000, mid operands | 666 | 8.9% |
 | 5 | 5+ steps, 10-100 magnitude + mixed 3-4 steps | 665 | 8.9% |
-| 6 | 3-4 steps, >1000 magnitude + mixed | 667 | 8.9% |
+| 6 | 3-4 steps, >1000 magnitude + mixed | 665 | 8.9% |
 | 7 | 5+ steps, >1000 magnitude + mixed | 676 | 9.0% |
 
 ### Integration with Dataset Loader
 
-**GSM8KLoader enhancement:**
+From the repository root, load the first group with the [dataset loader](../../../phase_1/scripts/dataset_loaders.py).
+
 ```python
-# Load specific group
-group_0 = loader.load(
-    split="train", 
-    group_id=0, 
-    group_file="gsm8k_groups_final.json"
+from phase_1.scripts.dataset_loaders import GSM8KLoader
+
+group_0 = GSM8KLoader().load(
+    split="train",
+    group_id=0,
+    group_file="phase_2/experiments/gsm8k/gsm8k_groups.json",
 )
-# Returns 1,703 samples from group 0
+assert len(group_0) == 1703
 ```
 
 **Features:**
 - `group_id`: Which group to load (0-7)
 - `group_file`: Path to group assignment JSON
 - Sample indices stored in JSON for exact reproducibility
-- All group samples preserve original structure (question, answer, reasoning_steps)
+- The loader preserves `question`, `reference_answer` and `reasoning_steps`.
 
-### Acceptance Criteria: ALL MET ✓
-
-1. ✓ **All samples assigned** — 7,473/7,473 samples in groups
-2. ✓ **Groups reasonably balanced** — 2.56x variance (soft constraint)
-3. ✓ **Train/test proportions maintained** — Can verify with test split
-4. ✓ **Structured output** — JSON with metadata, categories, sample indices
-5. ✓ **Validation script** — Integrated in gsm8k_grouping.py
-
-### Files Delivered
-
-- `phase_1/scripts/gsm8k_grouping.py` — Algorithm implementation (5 iterations, best selected)
-- `phase_1/scripts/dataset_loaders.py` — Enhanced with group loading
-- `phase_1/docs/gsm8k_grouping_process.md` — This documentation
-- `gsm8k_groups_final.json` — Group assignments (generated at runtime)
-
-### Status
-✅ **COMPLETE** — Algorithm developed, tested, documented, integrated with loader.
-
-Ready for handoff to Dvora's branch or production use.
+The [saved assignments](gsm8k_groups.json) contain every training index exactly once.
+The [script](gsm8k_grouping.py) compares the size of the largest group with the
+smallest. The reported 2.56 is their ratio (1,703 / 665).
