@@ -1,351 +1,174 @@
-# System Design Document: Speculative Expert Prefetching via Lookahead Routing in Mixture-of-Experts (MoE)
+# Speculative expert prefetching via lookahead routing
 
-## 1. Architectural Overview & Mathematical Formulation
+When expert weights live in host memory, the GPU may have to wait for a transfer after the router picks an expert. Can we predict those choices early enough to hide the transfer, and how much extra data would we move?
 
-### 1.1 Router Mechanics & Top-k Routing Formulation
+Phase 1 records routing during prefill. The collector is implemented, and the [official run](https://github.com/scerruti/moe-expert-prefetching/issues/135) is pending. Phases 2 to 5 describe the planned analysis, prediction and evaluation.
 
-In a sparse Mixture-of-Experts (MoE) layer $l$, an input representation token $x \in \mathbb{R}^d$ is routed dynamically to a subset $k$ of $E$ total feed-forward network (FFN) experts $\{E_1, E_2, \dots, E_E\}$.
+## 1. Architectural overview
 
-Let $W_g^{(l)} \in \mathbb{R}^{d \times E}$ denote the router parameter matrix at layer $l$. The gating logits are calculated via affine transformation:
+### 1.1 Router mechanics and top-k selection
 
-$$H(x) = x W_g^{(l)}$$
+At each of its 24 decoder layers, Qwen1.5-MoE-A2.7B selects **four of 60 routed experts** per token. A separate shared expert runs for every token. The prefetcher can keep it resident and predict only the routed experts.
 
-A standard softmax normalization produces the probability distribution across all experts:
+For token representation $x$ at layer $l$, the router computes logits $H(x) = W_g^{(l)} x$ and a distribution over the $E = 60$ routed experts.
 
 $$P(e_i \mid x) = \frac{\exp(H(x)_i)}{\sum_{j=1}^{E} \exp(H(x)_j)}$$
 
-The discrete top-$k$ selection picks the $k$ highest routing probabilities:
+Let $\mathcal{K}(x)$ be the indices of the $k = 4$ highest probabilities. Qwen uses those probabilities without renormalizing them over the four choices. A separate sigmoid gate scales the shared expert's contribution.
 
-$$\mathcal{K}(x) = \operatorname{TopK}\left(P(e \mid x), k\right)$$
+$$y = \sum_{i \in \mathcal{K}(x)} P(e_i \mid x) E_i(x) + \sigma(g_s^\top x) E_{\mathrm{shared}}(x)$$
 
-The final expert layer output is the probability-weighted sum of selected expert representations:
+### 1.2 Determinism during prefill
 
-$$y = \sum_{i \in \mathcal{K}(x)} P(e_i \mid x) E_i(x)$$
+With the same model, software, hardware and settings, repeating an **identical batch** must give bitwise-identical routing. Changing which prompts share a batch can change its padded shape and the order of floating-point operations. With fp16 rounding, a near-tie between the fourth and fifth experts can flip the selection. That change can affect later layers and, through attention, later tokens.
 
-### 1.2 Determinism During the Fill (Prefill) Phase
+In the [batch-order trial](https://github.com/scerruti/moe-expert-prefetching/discussions/114), about 2% of token-layer decisions changed across orderings. The [root changes](#validation) were consistent with rounding at near-ties. Given the small effect, we use one full pass per dataset to profile the distributions and measure sensitivity to batching separately on a sample.
 
-Under evaluation mode (`model.eval()`) with static input embeddings and frozen model parameters:
-* The feed-forward projections and self-attention operations over static sequences are deterministic.
-* Router gating logits $H(x)$ and probability distributions $P(e \mid x)$ are mathematically invariant across repeated passes.
-* Expert activations are deterministic functions of the input token sequence:
+## 2. Datasets and prompts
 
-$$P(e \mid x_{t}, l, \text{run}_1) \equiv P(e \mid x_{t}, l, \text{run}_n)$$
+Phase 1 records how the model routes each prompt during prefill. It generates no answers and scores no benchmark, so it includes every split ([#109](https://github.com/scerruti/moe-expert-prefetching/issues/109)).
 
-**Implication:** Stochastic variation exists only during generation phases utilizing randomized decoding strategies (temperature $T > 0$, top-$p$, top-$k$ token sampling). During the prefill/evaluation phase, single-run telemetry per dataset suffices for distribution profiling.
+| Dataset | Text sent to the model | Splits | Prompts |
+| --- | --- | --- | ---: |
+| GSM8K | Math word problem | 7,473 train, 1,319 test | 8,792 |
+| MBPP | Programming task description | 374 train, 500 test, 90 validation, 10 prompt | 974 |
 
----
+The source split stays in `sequence_id` for the Phase 3 hold-out. The [GSM8K grouping experiment](phase_2/experiments/gsm8k/GROUPING_STRATEGY.md) covers the training split only. It plays no part in selecting prompts for collection or validation.
 
-## 2. Dataset Benchmarks & Domain Strategy
+## 3. Five-phase implementation roadmap
 
-| Domain | Dataset | Size | Context Profile | Routing Hypothesis |
-| :--- | :--- | :--- | :--- | :--- |
-| **Mathematical Reasoning** | GSM8K | 7,473 examples (train split) | Chain-of-thought arithmetic deduction, numeric constants | High activation entropy in early layers; specialization in algorithmic/computational experts in deep layers. |
-| **Code Generation** | MBPP | 964 examples | Python syntax, indentation, logic structures | Concentrated expert allocation on syntactic tokens; domain separation from numeric reasoning paths. |
+### Phase 1. Collect routing traces
 
-### Comparative Analysis: Domain Separation vs. Invariant Structure
+[`FullPipeline`](phase_1/scripts/full_pipeline.py) loads the model in evaluation mode and batches up to 32 prompts by default. At every layer, a [PyTorch forward hook](phase_1/scripts/pytorch_forward_hooks.py) reads the logits from `layer.mlp.gate`, computes softmax in float32 and selects the top four experts.
 
-* **Domain-Specific Specialization:** Measures whether technical tokens (`def`, `import`, `=`, `+`, numeric digits) map to dedicated sub-networks distinct from math tokens.
-* **Structural Invariance:** Common grammatical tokens (articles, punctuation, whitespace, conjunctions) are tracked across datasets to establish baseline router behavior independent of high-level semantic intent.
-* **Shared Token Analysis:** Identify common tokens appearing in both GSM8K and MBPP; compare their probability distributions across the two domains to isolate context-dependent routing divergence.
+[Extraction](phase_1/scripts/forward_pass.py) excludes padding. The collector checks for one router event per layer and expects **24 rows per real token**. It writes individual observations so later analyses can group them by token, layer or prompt.
 
-### Dataset Specifics
+#### Output files
 
-**GSM8K (Grade School Math 8K):**
-* ~8,500 crowdsourced arithmetic word problems at elementary/middle school level (7,473 train, 1,319 test). Phase 1 uses only the 7,473 train examples; test is held out.
-* Focus: Basic mathematical concepts (addition, subtraction, multiplication, division, percentages, rates, fractions).
-* Ground truth includes step-by-step solutions with intermediate calculations marked (e.g., `<<10+5=15>>`).
-* Can be sliced by step count (complexity), operator type (division, decimals), or keyword matching (money, rates/speed, fractions).
-* Variants available: GSM-Hard (larger numbers for true reasoning test), GSM8K-Socratic (explicit sub-question breakdowns).
+Under the default `data/phase_1_collection/` directory, a full collection writes two sets of Parquet files.
 
-**MBPP (Mostly Basic Programming Problems):**
-* 964 crowdsourced Python coding problems in the HF release (374 train, 500 test, 90 validation); all splits are used.
-* **Standard for leaderboards:** MBPP-Sanitized (427 hand-verified problems with clarified prompts and valid test cases).
-* Domain breakdown: ~58% math/arithmetic, ~43% list processing, ~19% string manipulation.
-* Each problem: `{task_id, text (prompt), code (reference impl), test_list (3 assertions)}`.
-* Entry-level CS: focuses on function-level code synthesis, avoiding multi-file projects or complex OOP patterns.
-* **Modern variant:** MBPP+ (EvalPlus) generates ~35x more unit tests per problem to catch edge-case bugs; frontier models typically drop 10–15 percentage points on MBPP+.
+| Path | Contents | Use |
+| --- | --- | --- |
+| `full/gsm8k.parquet`, `full/mbpp.parquet` | One pass over every prompt in each dataset | Estimate routing distributions and train the predictor |
+| `determinism/run_{i}_{dataset}.parquet` | The same 200 prompts per dataset, sampled in proportion to split size and shuffled in five orderings (`i` = 0 to 4) | Measure batch effects without counting those prompts again in the domain averages |
 
-**Token Cardinality:** Processing all tokens within ~8.4k examples (7,473 GSM8K + 964 MBPP) during prefill (not just prompt text); exact token count varies by vocabulary size and natural prompt lengths in each dataset.
+#### Parquet schema
 
-**Randomization Strategy:** Run the data collection 5 times with randomized prompt orderings to validate consistency. For validation, run a subset (e.g., 200 random prompts) against repeated randomized orderings to confirm deterministic routing.
+Within a file, (`sequence_id`, `token_position`, `layer_index`) identifies a row. [`ROUTING_SCHEMA`](phase_1/scripts/parquet_storage.py) uses variable-length lists. The lengths below apply to Qwen1.5-MoE-A2.7B.
 
----
+| Column | Arrow type | Meaning |
+| --- | --- | --- |
+| `sequence_id` | `string` | `<dataset>-<split>-<example>`. GSM8K uses the zero-padded index within its split, e.g. `gsm8k-test-00007`. MBPP uses its task ID. |
+| `token_id` | `int32` | Tokenizer vocabulary ID |
+| `token_str` | `string` | Decoded token |
+| `token_position` | `int32` | Zero-based position in the unpadded prompt |
+| `layer_index` | `int32` | Decoder layer, 0 to 23 |
+| `expert_probs` | `list<float32>` | Softmax probabilities for all 60 routed experts, in expert ID order |
+| `selected_experts` | `list<int16>` | Four expert IDs from the hook's top-k selection |
+| `selected_probs` | `list<float32>` | Four values from `expert_probs` at those IDs, in the same order |
+| `dataset_source` | `string` | `gsm8k` or `mbpp` |
 
-## 3. Five-Phase Implementation Roadmap
+[Schema decisions (#108)](https://github.com/scerruti/moe-expert-prefetching/issues/108) explain two omissions.
 
-### Phase 1: Telemetry Hooks & Deterministic Data Collection
+- **Pre-softmax logits.** The hook uses them in memory. For positive probabilities, `log(expert_probs)` recovers the logits up to an additive constant per token and layer, subject to floating-point precision. The planned analyses do not need absolute logits. Storing the full vector would add 60 floats per row and roughly double the payload.
+- **Shared-expert gate.** The shared expert always runs, so prefetching needs no prediction for it. Measuring its per-token weight later would require a hook on `mlp.shared_expert_gate`, one additional float per row for the sigmoid weight and a new collection run.
 
-**Objective:** Capture pre-softmax logits, post-softmax routing distributions, and top-$k$ assignments directly from model forward passes.
+#### Validation
 
-**Mechanism:** PyTorch forward hooks registered on router linear projection layers (`block_sparse_moe.gate`):
+`FullPipeline` checks pass counts and file integrity. Its `validation_passed` flag alone cannot establish determinism. The [determinism decision](https://github.com/scerruti/moe-expert-prefetching/blob/413084d63d96558981a9b1a840213ec743ffe71e/phase_1/docs/determinism_check.md) specifies two further checks for the official run.
 
-```python
-def router_hook(module, input, output):
-    # Extract logits and normalized probabilities
-    probs = torch.softmax(output, dim=-1)
-    # Store to tensor buffer (no activation, deterministic)
-    # Save running averages for repeated tokens
-```
+1. **Same batch.** Repeat ordering 0 exactly and require bitwise agreement.
+2. **Different batches.** Compare ordering 0 with each of the other four orderings using the sets in `selected_experts`. Sorting stored probabilities again could break ties differently.
 
-**Data Collection Process (Pseudocode):**
+A *root change* is a change in the selected set with no change at a lower layer on the same token or any earlier token in the prompt. Other changes may follow from an earlier one. Report the total number of changes, the number of root changes and their gaps. For each root change, use the smaller of the two orderings' probability gaps between the fourth and fifth experts.
 
-```python
-# Load target MoE model (Mixtral 8x7B for MVP validation, or confirmed-MoE model for research)
-# and tokenizer using Hugging Face Transformers
-# Initialize empty dictionary storing expert probability averages
+A separate pilot with matching settings sets the near-tie window at three times the largest gap among at least 99 root changes. A root change outside that window triggers a warning. A small gap alone cannot establish what caused a change. A missing repeat or window leaves validation incomplete.
 
-for prompt in dataset:
-    # Tokenize input; run through model (no generation, prefill phase only)
-    # Capture output from each MoE router layer before top-k selection
-    # For each token: Update running sum of probabilities for each expert
-    # Store count of how many samples we've seen that token
-    
-# Finalize storage: running sum / count = average probability per expert
-```
+[PR #60](https://github.com/scerruti/moe-expert-prefetching/pull/60) covers the validator and [#134](https://github.com/scerruti/moe-expert-prefetching/issues/134) tracks the repeat, window and run manifest. The [official collection](https://github.com/scerruti/moe-expert-prefetching/issues/135) requires a new pilot after the [Transformers upgrade](https://github.com/scerruti/moe-expert-prefetching/issues/124).
 
-**Storage Schema:** Apache Parquet (via PyArrow) with the following columnar structure:
+### Phase 2. Compare routing across domains
 
-| Column | Type | Description |
-| :--- | :--- | :--- |
-| `sequence_id` | string (hash of prompt) | Unique identifier for the sequence/prompt |
-| `token_id` | int32 | Tokenizer-specific ID for the token |
-| `token_str` | string | Human-readable token string |
-| `token_position` | int32 | Position within the sequence (0-indexed) |
-| `layer_index` | int32 | Which MoE layer (0 to num_layers-1) |
-| `expert_probs` | float32[E] | Softmax probabilities across all E experts |
-| `selected_experts` | int16[k] | Indices of top-$k$ activated experts |
-| `selected_probs` | float32[k] | Probabilities for the selected experts |
-| `dataset_source` | string | "gsm8k" or "mbpp" |
+Use the validated `full/` files to compare Qwen's routing on GSM8K and MBPP. For the two domain averages $P$ and $Q$, compute Jensen-Shannon divergence (JSD) overall and at each layer, with $M = (P + Q)/2$.
 
-**Key Properties:**
-* Parquet handles nested float and int arrays cleanly for storing probability vectors and expert indices.
-* High compression efficiency; data can be queried directly using DuckDB or Polars for fast downstream slicing.
-* Columnar format facilitates statistical aggregation (e.g., averaging probabilities per expert across prompts).
+$$D_{\mathrm{JS}}(P,Q) = \tfrac{1}{2}D_{\mathrm{KL}}(P \parallel M) + \tfrac{1}{2}D_{\mathrm{KL}}(Q \parallel M)$$
 
-**Validation Steps:**
-1. Run the same prompt through the model 5 times; verify expert probabilities are bitwise identical.
-2. For a subset of 200 prompts, randomize their order within each dataset and repeat collection; confirm consistency.
-3. Cross-check tensor values against a dense model baseline (dense vs. sparse probabilities) to ensure meaningful routing divergence.
+Compare each layer's divergence with the variation across orderings in `determinism/`. For tokens common to both datasets, compare routing for the same token ID in each domain. This helps distinguish a change in context from a difference in which tokens appear. The [Phase 2 plan](https://github.com/scerruti/moe-expert-prefetching/issues/112) tracks the analysis and report.
 
----
+### Phase 3. Train a lookahead predictor
 
-### Phase 2: Statistical Verification & Domain Cross-Comparison
+Train a lightweight model to predict the four experts needed at a future layer or token position. One proposed architecture is a sliding-window transformer that reads earlier hidden states and assigns a score to each of the 60 routed experts. The Parquet traces supply the labels. Training on hidden states would require a separate forward pass to obtain those inputs.
 
-**Objective:** Verify router distribution determinism and profile cross-domain probability shifts.
-
-**Run Strategy:**
-
-* **Sampling Subsets:** Stratified random sample of 200 prompts per dataset to minimize memory footprint while enabling cross-run analysis.
-* **Consistency Check:** Verify zero variance across duplicated runs on sample subset:
-  $$\Delta P = \max \left| P(e \mid x)_{\text{run}_1} - P(e \mid x)_{\text{run}_2} \right| = 0$$
-
-**Distribution Shift Metrics:**
-
-* **Jensen-Shannon Divergence (JSD):** Calculate JSD between domain-averaged distributions:
-  $$D_{JS}(P_{\text{GSM8K}} \| P_{\text{MBPP}}) = \frac{1}{2} D_{KL}(P_{\text{GSM8K}} \| M) + \frac{1}{2} D_{KL}(P_{\text{MBPP}} \| M)$$
-  where $M = \frac{1}{2}(P_{\text{GSM8K}} + P_{\text{MBPP}})$.
-
-* **Shared Token Analysis:** Identify common tokens across both datasets (e.g., "def", "+", "if", punctuation). For each shared token, compare its probability distribution across the two domains to isolate context-dependent vs. invariant routing behavior.
-
-* **Layer-wise Divergence:** Compute JSD at each layer to identify which layers exhibit strongest domain-specific specialization vs. general linguistic processing.
-
----
-
-### Phase 3: Speculative Predictor Architecture
-
-**Objective:** Train a lightweight auxiliary model to forecast future expert activations ahead of actual forward execution.
-
-**Predictor Architecture:**
-
-* **Sliding-Window Lightweight Transformer:** Consumes hidden representations from layer $l - m$ (or $l - n$ tokens) to predict upcoming top-$k$ expert activations.
-* **Input:** Hidden state at token position $t - n$ through $t$ (past context window of $n$ tokens, default $n = 3$).
-* **Output:** Multi-label classification target $\mathcal{K}(x_{t+1}, l)$ (which experts are selected at position $t+1$ for layer $l$).
-
-**Loss Function:** Asymmetric multi-label cross-entropy:
+For a multi-label cross-entropy loss, let $y_i$ indicate whether expert $i$ appears in `selected_experts` and let $\hat{p}_i$ be the predicted probability of selection.
 
 $$\mathcal{L} = -\sum_{i=1}^{E} \left[ y_i \log(\hat{p}_i) + (1 - y_i) \log(1 - \hat{p}_i) \right]$$
 
-where $y_i = 1$ if $i \in \mathcal{K}(x_{t+1}, l)$, else 0.
+Split **by prompt** using the source splits in `sequence_id` by default. Keep every token and layer of a prompt together to avoid leaking context into the test set. Also test transfer in both directions by training on one domain and evaluating on the other.
 
-**Training Regime:**
-* Use collected routing traces as training data (GSM8K + MBPP combined).
-* Split: 80% train, 10% validation, 10% test.
-* Optimize to minimize false negatives (recall-focused) to ensure prefetched experts cover true top-$k$ selections.
+### Phase 4. Simulate caching and prefetching
 
----
+Vary the lookahead horizon $H$ (layers or tokens ahead) and sweep the number of extra candidates $m$, starting with $m = 0$. At each prediction, request the highest-scoring $4 + m$ routed experts. Skip weights already resident or in flight.
 
-### Phase 4: Cache Simulation & Prefetching Pipeline
+Simulate transfer latency and eviction under a fixed memory budget. Keep the shared expert resident and test evicting the least recently predicted expert alongside static caching of frequently used experts. Compare against loading experts on demand under the same conditions.
 
-**Objective:** Simulate asynchronous hardware memory pipeline; measure prefetch effectiveness under realistic latency constraints.
+One routed expert has three weight matrices of 2,048 × 1,408 elements each, about 17.3 MB in fp16. Fetching four, six or eight uncached experts for a token at one layer would move about 69, 104 or 138 MB respectively. Measure the bytes transferred in the simulation, accounting for reuse across tokens.
 
-**Prefetch Execution Rules:**
+### Phase 5. Evaluate recall, transfer cost and stalls
 
-* **Prediction Horizon:** $H$ = number of tokens/layers ahead the prediction occurs.
-* **Transfer Latency Model:** Weights for expert $E_i$ must finish loading before layer $l$ begins execution.
-* **Replacement Policy:** Least Recently Predicted (LRP) eviction policy alongside static caching for consistently activated experts.
+For each token and layer, compare the four routed experts $\mathcal{K}$ with the predicted candidate set $\widehat{\mathcal{K}}_{4+m}$.
 
-**Simulation Pipeline:**
+$$\mathrm{Recall@}(4+m) = \frac{|\mathcal{K} \cap \widehat{\mathcal{K}}_{4+m}|}{4}$$
 
-1. For each token in sequence:
-   - Predictor forecasts top-$(k+m)$ candidates $(m$ = buffer size, typically 2–4).
-   - Initiate async weight transfer for preload window $H$.
-   - Compare actual routing against preloaded candidates; record hit/miss.
-   - Measure GPU idle time waiting for expert weights (baseline vs. prefetch).
+Report mean **Recall@(4+m)** against bytes transferred for each horizon. At the same $m$, show the [batch-noise reference](https://github.com/scerruti/moe-expert-prefetching/discussions/114#discussioncomment-19335351) alongside predictor recall. In the trial, using one ordering to predict another gave 99.49% Recall@4. That comparison measures batch sensitivity alone. [Choose a recall goal or transfer budget](https://github.com/scerruti/moe-expert-prefetching/issues/110#issuecomment-6561182856) once predictor errors and transfer costs are measured.
 
----
+A correct prediction can still arrive late. Report the **cache hit rate** (the fraction of required routed experts resident when needed) and **stall reduction** relative to the on-demand baseline.
 
-### Phase 5: Pipeline Profiling & Validation Metrics
+$$\text{Stall reduction} = \frac{\text{Stall}_{\text{baseline}} - \text{Stall}_{\text{prefetch}}}{\text{Stall}_{\text{baseline}}} \times 100\%$$
 
-**Objective:** Benchmark the speedup, accuracy, and pipeline stall reductions achieved by speculative prefetching.
+## 4. Model and infrastructure
 
-**Primary Evaluation Metrics:**
+| Phase 1 setting | Value |
+| --- | --- |
+| Checkpoint | `Qwen/Qwen1.5-MoE-A2.7B-Chat` in [model_loader.py](phase_1/scripts/model_loader.py) |
+| Runtime | Colab A100 (40 GB), unquantized fp16, default batch size 32 |
+| Router | `layer.mlp.gate` on all 24 decoder layers, top-4 of 60 routed experts plus one separately gated shared expert |
+| Software | PyTorch, Transformers, Accelerate and PyArrow. See [requirements.txt](requirements.txt) for the current pins. |
 
-* **Prediction Recall@$(k+m)$:** Fraction of actual activated experts contained within the top $(k+m)$ preloaded candidates.
-  $$\text{Recall@}(k+m) = \frac{|\mathcal{K}_{\text{true}} \cap \mathcal{K}_{\text{preload}}|}{|\mathcal{K}_{\text{true}}|}$$
-  Goal: >95% recall with $k + m \leq 4$ (prefetch 4 of 128 experts in Qwen3, or 4 of 8 in Mixtral).
+The [model decision](PHASE_1_MODEL_DECISION.md) records why we use fp16. Quantization also changed the gates whose decisions we want to measure, and the fp16 model fits on the A100.
 
-* **Cache Hit Rate:** Ratio of required expert layers already resident in accelerator memory at execution time.
-  $$\text{Hit Rate} = \frac{\text{\# experts resident}}{k \times \text{\# layers}}$$
+The Phase 2 domain comparison uses Qwen alone. Supporting another model is a separate project. Check the gate path, output format, top-k selection, weight normalization and memory requirements. Record which layers route tokens, use those layers for coverage and row counts, and calibrate a new near-tie window. Counting all decoder layers would reject valid traces from a model with intervening dense layers.
 
-* **Pipeline Stall Reduction:** Percentage decrease in GPU idle time waiting on memory transfers vs. standard dense model:
-  $$\text{Stall Reduction} = \frac{\text{Stall}_{\text{baseline}} - \text{Stall}_{\text{prefetch}}}{\text{Stall}_{\text{baseline}}} \times 100\%$$
+## 5. Analysis goals
 
----
+- How much does the routing distribution change across domains after accounting for batch effects?
+- Which tokens and layers show the strongest differences?
+- How much lookahead lets the GPU receive the required weights in time, and how many extra bytes does that cost?
 
-## 4. Model & Infrastructure
+## 6. Milestones and scope
 
-### Target Model
+1. Complete the [official collection](https://github.com/scerruti/moe-expert-prefetching/issues/135) with a matching pilot, a manifest and a passing validation report.
+2. Compare routing across domains and identify candidates for prediction.
+3. Evaluate the predictor on held-out prompts, then simulate the cost and timing of prefetching.
 
-**MVP / Software Validation:** **Mixtral 8x7B** (8 experts, top-2 routing, well-documented sparse architecture)
-- Used to validate telemetry hooks, data collection pipeline, and Phase 1-5 infrastructure
-- Can run locally on Colab with manageable memory footprint
-- **Note:** Mixtral architecture well-understood and reliable for code/algorithm validation, but not necessarily the model used for the final research
+Further work could extend the study to other datasets and compare the simulation with a live inference pipeline.
 
-**Research Model (Locked):** **DeepSeek-V2-Lite** ("Goldilocks" option)
-- **Expert count:** 64 routed experts, top-6 routing (6 active per token)
-- **Parameters:** 16B total, 2.4B active per token
-- **Hardware:** 40GB GPU (single A40 or equivalent; ideal for RunPod)
-- **Rationale:** Complex enough (64 experts) to prove predictor accuracy meaningful, small enough to run efficiently; strong performance on coding + math benchmarks
-- **Confirmed:** ✅ Sparse MoE architecture, code-optimized
+## 7. Expected artifacts
 
-**Fallback (if DeepSeek-V2-Lite unavailable):**
-- **Qwen3 MoE (30B or 235B):** 128 routed experts (larger scale, needs verification it's MoE variant)
+| Phase | Output |
+| --- | --- |
+| 1 | Full and sample Parquet files, run manifest and validation report |
+| 2 | Domain and layer divergence, shared-token analysis and a report for predictor design |
+| 3 | Trained predictor checkpoint and evaluation on held-out prompts |
+| 4 and 5 | Recall versus transfer cost, cache hit rates and GPU stall times by lookahead horizon |
 
-**Rejected:**
-- **Qwen3.8-27B:** ❌ NOT MoE (confirmed dense model)
-- See docs/MODEL_VERIFICATION.md for details
+## 8. Implementation notes
 
-**Other Variants Considered:**
-* **DBRX Instruct (Databricks):** 132B total / 36B active; programming & data tasks emphasis.
-* **DeepSeek-V3:** 256 experts per layer (extreme scale, heavy memory overhead; post-MVP).
-* **Snowflake Arctic:** 128 experts with top-2 routing; enterprise tuning.
+- Run prefill in evaluation mode. Use the attention mask to map each unpadded token to its router output.
+- Join orderings by `sequence_id`, `token_position` and `layer_index`. Row order changes with the shuffle. Check for duplicate or missing keys before comparing results.
+- Read only the Parquet columns needed for each analysis. Aggregate repeated tokens downstream so each occurrence retains its context in the original trace.
 
-**Strategy:**
-1. **MVP Phase (Colab):** Validate all software (telemetry hooks, data pipeline) on **Mixtral 8x7B**
-   - Goal: Prove code works, validate determinism, refine Parquet schema
-   - Runtime: ~hours per dataset (manageable on Colab GPU)
-2. **Research Phase (RunPod):** Migrate to **DeepSeek-V2-Lite** on 40GB A40 GPU
-   - Goal: Profile routing on 64-expert model, train lookahead predictor, measure prefetch viability
-   - Migration: Module path only (`block_sparse_moe.gate` → `mlp.gate`), no other code changes
-3. **Scaling (Post-MVP, if needed):** Move to Qwen3 MoE (128 experts) for production validation
+## 9. References
 
-**Code portability:** Same hooks, schema, and analysis—only expert array sizing and module paths differ.
-
-### Environment
-
-**MVP Validation (Colab):**
-- **Hardware:** Google Colab GPU (T4 or A100 if available)
-- **Purpose:** Validate telemetry hooks, data collection pipeline, and Phase 1-5 infrastructure on Mixtral 8x7B
-- **Note:** Approach requires validation to confirm Colab can handle data collection workload without running out of memory or compute time
-
-**Research Runs (RunPod):**
-- **Hardware:** Cloud GPU instance (A100 or H100 via RunPod, or equivalent)
-- **HBM:** 80GB (A100) or 141GB (H100) sufficient to hold model weights + routing telemetry without memory strain
-- **Purpose:** Run telemetry on confirmed-MoE research model (pending Qwen3.8-27B verification)
-
-**Framework & Dependencies:**
-* `pytorch` + `torch.cuda` for tensor operations and hooks
-* `transformers` (Hugging Face) for model loading and tokenizer
-* `accelerate` for distributed loading on multi-GPU setups (if needed)
-* `pyarrow` for Parquet I/O
-* `duckdb` or `polars` for downstream data querying and slicing
-
----
-
-## 5. Analysis Goals & Actionable Outputs
-
-1. **Empirical Distribution Baseline:** Quantify whether expert assignment is highly domain-specific or if common tokens share routing pathways regardless of context.
-2. **Trained Lookahead Predictor:** Small auxiliary model (MLP/lightweight RNN) trained to predict top-$k$ expert activations from earlier-layer hidden states.
-3. **Prefetch Simulation Metrics:** Concrete benchmarks measuring:
-   - Recall@$(k+m)$: How often preloaded candidates cover true top-$k$ selections.
-   - Cache hit rates under realistic memory constraints.
-   - GPU pipeline stall reduction (time savings from speculative prefetching).
-
----
-
-## 6. Timeline & Scope
-
-### Scope
-
-An empirical research investigation to establish a proof-of-concept for speculative expert prefetching, focused on deterministic routing behavior and domain-specific expertise allocation.
-
-### Milestones
-
-1. **Complete Phase 1 telemetry collection** and confirm single-run deterministic outputs across 5 randomized runs on GSM8K and MBPP.
-2. **Perform cross-domain divergence analysis** between math and code prompts; identify shared tokens and their routing consistency.
-3. **Train and benchmark the lookahead predictor** against collected routing traces; measure recall@$(k+m)$ and cache hit metrics.
-
-### Optional Extensions (Post-MVP)
-
-* Integrate additional datasets (MMLU for general knowledge, conversational datasets).
-* Validate against production inference pipelines (not just simulation).
-* Extend to multimodal routing (Qwen3-VL) to test visual + text token handling.
-
----
-
-## 7. Expected Outcomes & Visualization
-
-### Data Structure Diagram
-
-Data collected per token: `(sequence_id, token_id, token_str, token_position, layer_index, expert_probs[E], selected_experts[k], dataset_source)`
-
-Stored in columnar Parquet format for efficient aggregation and querying.
-
-### Key Artifacts
-
-1. **Telemetry Parquet Files:** Raw routing traces (one per dataset, partitioned by layer).
-2. **Statistical Analysis Report:** Jensen-Shannon divergence, shared token analysis, layer-wise specialization profiles.
-3. **Trained Predictor Checkpoint:** Saved weights for lookahead model (PyTorch `.pt` file).
-4. **Simulation Results:** Recall@$(k+m)$, cache hit rates, pipeline stall reduction metrics (CSV/plots).
-5. **Slide Deck:** High-level findings formatted in Marp (Markdown presentation) for presentation/sharing.
-
----
-
-## 8. Implementation Notes
-
-### Critical Design Decisions
-
-* **"Fill" Phase Only:** Data collection focuses on the prefill phase (prompt processing), not generation. This avoids stochastic decoding noise.
-* **No Sparse Memory Formats:** Initial implementation uses dense tensors for simplicity; can revisit sparse storage/computation later if needed.
-* **Single Pass Suffices:** Due to determinism, one forward pass per prompt is sufficient; no need for repeated sampling per prompt.
-* **Averaged Probabilities:** For repeated tokens, track running sum and count; divide at the end to get average expert probabilities per token.
-
-### Known Challenges
-
-* **Data Scale:** ~8.4k prompts × multiple layers × 128 experts (Qwen3) = large probability matrices. Addressed by Parquet compression + columnar storage.
-* **Model Switching:** Migrating from Mixtral to Qwen3 requires updating module path names (e.g., `block_sparse_moe.gate` → `model.layers[i].block_sparse_moe.gate`). Core hook logic unchanged.
-* **Token Determinism Across Runs:** Assumes model settings (temperature, top-p, etc.) remain frozen; any stochasticity (e.g., from dropout or generation strategies) invalidates the assumption. Enforce `model.eval()` and disable generation-based randomness.
-
----
-
-## 9. References & Resources
-
-* **Original Mixtral Paper:** [Mixtral of Experts](https://arxiv.org/abs/2401.04088)
-* **Qwen Models:** [Qwen GitHub](https://github.com/QwenLM)
-* **Parquet Format:** [Apache Arrow Parquet](https://parquet.apache.org/)
-* **Lookahead Decoding Inspiration:** Speculative decoding and prefetching concepts adapted from recent work on efficient LLM inference.
-
----
-
-**Project Status:** Pre-implementation (design finalized, awaiting Phase 1 telemetry hook development).  
-**Last Updated:** 2026-09-11
+- [Phase 1 model decision and amendments](PHASE_1_MODEL_DECISION.md)
+- [Collection scripts and tests](phase_1/scripts/README.md)
+- [Determinism check and pilot procedure (PR #128)](https://github.com/scerruti/moe-expert-prefetching/pull/128)
+- [Phase 2 analysis plan](https://github.com/scerruti/moe-expert-prefetching/issues/112)
