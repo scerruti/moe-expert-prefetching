@@ -160,6 +160,22 @@ def test_run_collection_runs_full_pass_once_then_subset_orderings(tmp_path):
     assert stats.validation_passed
 
 
+def test_more_orderings_than_seeds_is_refused_before_anything_runs(tmp_path, monkeypatch):
+    """Each ordering needs its own seed. This used to fail only after the full passes and every seeded ordering."""
+    import pytest
+
+    from full_pipeline import RUN_SEEDS, run_full_pipeline
+
+    started = []
+    monkeypatch.setattr(FullPipeline, "run_collection", lambda self: started.append(self))
+
+    with pytest.raises(ValueError, match="num_runs is 6, but RUN_SEEDS has 5 seeds"):
+        run_full_pipeline(num_runs=len(RUN_SEEDS) + 1, output_dir=tmp_path / "collection")
+
+    assert started == []
+    assert not (tmp_path / "collection").exists()
+
+
 def test_failed_ordering_is_not_counted_as_completed(tmp_path):
     """A failed pass doesn't count toward runs_completed, and validation fails (#83)."""
     pipeline, _, _ = recording_pipeline(
