@@ -408,3 +408,29 @@ def test_a_gap_in_token_positions_fails_data_quality(tmp_path):
     result = full_pass(tmp_path, cells)
     assert not result.passed
     assert any("gaps in their token positions" in p for p in result.row_problems)
+
+
+# ---------- probability sums ----------
+
+def test_an_all_zero_row_fails_the_sum_check(tmp_path):
+    """#60 review, point 5: the router's softmax never gives all zeros."""
+    rows = [(s, p, l, probs, sel) for (s, p, l), (probs, sel) in sorted(grid().items())]
+    rows[3] = ("s0", 0, 3, [0.0] * 8, TOP4)
+    write(tmp_path / "run_0_a.parquet", rows)
+    result = DeterminismValidator(tmp_path).check_data_quality()
+    assert not result.passed and result.invalid_prob_sums == 1
+
+
+def test_an_empty_row_fails_the_sum_check(tmp_path):
+    rows = [(s, p, l, probs, sel) for (s, p, l), (probs, sel) in sorted(grid().items())]
+    rows[3] = ("s0", 0, 3, [], [])
+    write(tmp_path / "run_0_a.parquet", rows)
+    result = DeterminismValidator(tmp_path).check_data_quality()
+    assert not result.passed and result.invalid_prob_sums == 1
+
+
+def test_a_row_far_from_1_fails_the_sum_check(tmp_path):
+    rows = [(s, p, l, probs, sel) for (s, p, l), (probs, sel) in sorted(grid().items())]
+    rows[3] = ("s0", 0, 3, [p / 2 for p in CLEAR], TOP4)
+    write(tmp_path / "run_0_a.parquet", rows)
+    assert DeterminismValidator(tmp_path).check_data_quality().invalid_prob_sums == 1

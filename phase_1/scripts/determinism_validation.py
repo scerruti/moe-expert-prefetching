@@ -457,20 +457,23 @@ class DeterminismValidator:
                 result.nan_count += int(np.isnan(probs).sum())
                 result.inf_count += int(np.isinf(probs).sum())
 
-                # Probability sums should be ~1.0 (rows summing to 0 or NaN are skipped)
+                # Every row's probabilities must sum to 1.0 within 0.01. The router's
+                # softmax never gives an empty or all-zero row, so those fail too
+                # (#60 review, point 5). Rows with NaN are counted under nan_count.
                 nonempty = prob_lengths > 0
                 sums = np.zeros(len(prob_lengths))
                 if probs.size:
                     offsets = np.concatenate([[0], np.cumsum(prob_lengths)[:-1]])
                     sums[nonempty] = np.add.reduceat(probs, offsets[nonempty])
                 with np.errstate(invalid="ignore"):
-                    bad_sum = (sums > 0) & ~((sums >= 0.99) & (sums <= 1.01))
+                    bad_sum = ~np.isnan(sums) & ~((sums >= 0.99) & (sums <= 1.01))
                 result.invalid_prob_sums += int(bad_sum.sum())
 
-                # Selected experts must index into that row's expert_probs
+                # Selected experts must index into that row's expert_probs; a row
+                # with no probabilities has no valid index
                 selected_lengths = _list_lengths(table.column("selected_experts"))
                 selected = _list_values(table.column("selected_experts")).astype(np.int64)
-                num_experts = np.repeat(np.where(nonempty, prob_lengths, 60), selected_lengths)
+                num_experts = np.repeat(prob_lengths, selected_lengths)
                 result.invalid_indices += int(((selected < 0) | (selected >= num_experts)).sum())
 
                 if parquet_file.parent.name == "full":
