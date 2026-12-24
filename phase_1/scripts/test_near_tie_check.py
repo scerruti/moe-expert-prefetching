@@ -219,6 +219,32 @@ def test_without_a_window_record_the_check_does_not_run(tmp_path):
     assert result.status == "not_run" and "window" in result.reason
 
 
+def test_without_a_window_record_missing_rows_still_fail_the_check(tmp_path):
+    """#60 review, point 1: the notebook passes no window, so data problems must
+    still be found without one."""
+    base = grid()
+    write_grid(tmp_path / "run_0_gsm8k.parquet", base)
+    fewer = dict(base)
+    del fewer[("s0", 0, 0)]
+    write_grid(tmp_path / "run_1_gsm8k.parquet", fewer)
+    result = DeterminismValidator(tmp_path).check_near_tie()
+    assert result.status == "failed"
+    assert any("not in both" in p for p in result.problems)
+
+
+def test_a_failed_check_without_a_window_record_still_writes_a_summary(tmp_path):
+    write_grid(tmp_path / "run_0_gsm8k.parquet", grid())
+    report = DeterminismValidator(tmp_path).validate_all()
+    assert report.near_tie.status == "failed" and "no window record" in report.summary
+
+
+def test_without_a_window_record_too_few_orderings_fail_the_check(tmp_path):
+    write_grid(tmp_path / "run_0_gsm8k.parquet", grid())
+    result = DeterminismValidator(tmp_path).check_near_tie()
+    assert result.status == "failed"
+    assert any("at least 2" in p for p in result.problems)
+
+
 def test_the_window_can_be_read_from_a_record_file(tmp_path):
     record = tmp_path / "window.json"
     record.write_text(json.dumps({"window": 0.003, "pilot": "trial"}))

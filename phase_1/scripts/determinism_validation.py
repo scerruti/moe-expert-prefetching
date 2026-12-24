@@ -450,13 +450,13 @@ class DeterminismValidator:
         """Root changes across batch orders, checked against the model's near-tie window.
 
         Root changes outside the window are warnings to investigate, not failures.
-        Missing or duplicate rows, or too few orderings, fail the check."""
+        Missing or duplicate rows, or too few orderings, fail the check, with or
+        without a window record. Without one, only the comparison with the window
+        is skipped, and clean data reports "not run" (#60 review, point 1)."""
         result = NearTieCheckResult()
-        if not self.window or "window" not in self.window:
-            result.reason = "no near-tie window record for this model (see compute_window)"
-            logger.warning(f"Near-tie check NOT RUN: {result.reason}")
-            return result
-        result.window = float(self.window["window"])
+        has_window = bool(self.window) and "window" in self.window
+        if has_window:
+            result.window = float(self.window["window"])
         runs = _orderings(self.parquet_dir)
         if not runs:
             result.problems.append("no run_<n>_<dataset>.parquet orderings to compare")
@@ -475,16 +475,22 @@ class DeterminismValidator:
                 result.root_changes += len(roots)
                 result.knock_ons += len(changes) - len(roots)
                 root_gaps.extend(roots.gap.tolist())
+                if not has_window:
+                    continue
                 for row in roots[roots.gap > result.window].itertuples(index=False):
                     result.outside_window.append({
                         "dataset": dataset, "ordering": other.name, "sequence_id": row.sequence_id,
                         "token_position": int(row.token_position), "layer_index": int(row.layer_index),
                         "gap": float(row.gap)})
         result.largest_root_gap = float(max(root_gaps)) if root_gaps else None
-        result.status = "failed" if result.problems else "ran"
         if result.problems:
+            result.status = "failed"
             logger.error(f"Near-tie check FAILED: {result.problems}")
+        elif not has_window:
+            result.reason = "no near-tie window record for this model (see compute_window)"
+            logger.warning(f"Near-tie check NOT RUN: {result.reason}")
         else:
+            result.status = "ran"
             logger.info(f"Near-tie check: {result.changed_decisions} of {result.compared_decisions} "
                         f"decisions changed; {result.root_changes} root changes, {result.knock_ons} "
                         f"knock-ons; {len(result.outside_window)} outside the window {result.window:.6f}")
@@ -553,8 +559,9 @@ class DeterminismValidator:
             lines.append(f"⚠️  Near-tie check: NOT RUN ({nt.reason})")
         else:
             mark = "❌" if nt.status == "failed" else ("⚠️ " if nt.outside_window else "✅")
+            window = f"window {nt.window:.6f}" if nt.window is not None else "no window record"
             lines.append(
-                f"{mark} Near-tie check ({nt.comparison}; window {nt.window:.6f}): "
+                f"{mark} Near-tie check ({nt.comparison}; {window}): "
                 f"{nt.changed_decisions} of {nt.compared_decisions} decisions changed; "
                 f"{nt.root_changes} root changes, {nt.knock_ons} knock-ons; "
                 f"{len(nt.outside_window)} root changes outside the window (warnings to investigate)")
