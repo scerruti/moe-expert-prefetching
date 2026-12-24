@@ -146,7 +146,7 @@ class ExpertActivationStats:
 class ValidationReport:
     """Complete validation report."""
     model: str
-    dataset: str
+    datasets: List[str]  # exactly the datasets the caller says were collected (#142)
     collection: CollectionCheckResult = field(default_factory=CollectionCheckResult)
     same_batch: SameBatchCheckResult = field(default_factory=SameBatchCheckResult)
     near_tie: NearTieCheckResult = field(default_factory=NearTieCheckResult)
@@ -399,7 +399,7 @@ class DeterminismValidator:
         logger.info("DETERMINISM & CONSISTENCY VALIDATION")
         logger.info("=" * 60)
 
-        report = ValidationReport(model=self._infer_model(), dataset=self._infer_dataset())
+        report = ValidationReport(model=self._infer_model(), datasets=list(self.datasets or []))
         report.collection = self.check_collection()
         report.data_quality = self.check_data_quality()
         if report.data_quality.passed:
@@ -646,21 +646,14 @@ class DeterminismValidator:
         logger.info(f"✅ Analyzed {len(stats_list)} layers")
         return stats_list
 
-    def _infer_dataset(self) -> str:
-        """Infer dataset from parquet filenames."""
-        if any("gsm8k" in f.name for f in self.parquet_files):
-            return "gsm8k"
-        if any("mbpp" in f.name for f in self.parquet_files):
-            return "mbpp"
-        return "mixed"
-
     def _infer_model(self) -> str:
         """The model named in the window record, else the Phase 1 model."""
         return (self.window or {}).get("model", "qwen1.5-moe-a2.7b")
 
     def _generate_summary(self, report: ValidationReport) -> str:
         """Generate human-readable summary."""
-        lines = [f"Model: {report.model}", f"Dataset: {report.dataset}", ""]
+        lines = [f"Model: {report.model}",
+                 f"Datasets: {', '.join(report.datasets) if report.datasets else 'not given'}", ""]
         dq = report.data_quality
         cc = report.collection
         mark = {"passed": "✅", "failed": "❌", "not_run": "⚠️ "}[cc.status]
@@ -699,7 +692,7 @@ class DeterminismValidator:
         output_path.parent.mkdir(parents=True, exist_ok=True)
         report_dict = {
             "model": report.model,
-            "dataset": report.dataset,
+            "datasets": report.datasets,
             "status": report.status,
             "window_record": self.window,
             "collection": asdict(report.collection),

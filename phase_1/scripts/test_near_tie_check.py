@@ -463,3 +463,23 @@ def test_a_report_with_an_empty_ordering_is_still_saved(tmp_path):
     validator.save_report(report, tmp_path / "report.json")
     assert report.status == "failed"
     assert json.loads((tmp_path / "report.json").read_text())["status"] == "failed"
+
+
+# ---------- which datasets the report covers ----------
+
+def test_the_report_lists_every_dataset_it_was_given(tmp_path):
+    """#142: a two-dataset collection is not summarised as its first dataset."""
+    full_collection(tmp_path, datasets=("a", "b"))
+    validator = DeterminismValidator(tmp_path, datasets=["a", "b"], orderings=5)
+    report = validator.validate_all()
+    assert report.datasets == ["a", "b"]
+    assert "Datasets: a, b" in report.summary
+    validator.save_report(report, tmp_path / "report.json")
+    assert json.loads((tmp_path / "report.json").read_text())["datasets"] == ["a", "b"]
+
+
+def test_the_report_does_not_guess_datasets_from_file_names(tmp_path):
+    write_grid(tmp_path / "run_0_gsm8k.parquet", grid())
+    write_grid(tmp_path / "run_1_gsm8k.parquet", grid())
+    report = DeterminismValidator(tmp_path).validate_all()
+    assert report.datasets == [] and "Datasets: not given" in report.summary
