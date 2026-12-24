@@ -250,7 +250,12 @@ def compare_orderings(path_a: Path, path_b: Path) -> OrderingComparison:
     problems: List[str] = []
     aligned = _align(Path(path_a), Path(path_b), problems)
     if aligned is None:
-        empty = pd.DataFrame(columns=KEY_COLUMNS + ["gap", "is_root"])
+        # Typed columns, so filtering on is_root still works on no rows (#60 review, point 6)
+        empty = pd.DataFrame({"sequence_id": pd.Series(dtype=object),
+                              "token_position": pd.Series(dtype=np.int64),
+                              "layer_index": pd.Series(dtype=np.int64),
+                              "gap": pd.Series(dtype=np.float64),
+                              "is_root": pd.Series(dtype=bool)})
         return OrderingComparison(empty, 0, 0, problems)
     keys, probs_a, probs_b, sel_a, sel_b = aligned
     k = sel_a.shape[1]
@@ -568,7 +573,15 @@ class DeterminismValidator:
             if len(paths) < 2:
                 result.problems.append(f"{dataset}: {len(paths)} ordering; at least 2 are needed")
                 continue
+            # An ordering with no rows is a problem to report, not a crash, so
+            # the report is still saved (#60 review, point 6)
+            empty = [path for path in paths if pq.ParquetFile(path).metadata.num_rows == 0]
+            result.problems.extend(f"{path.name} has no rows" for path in empty)
+            if paths[0] in empty:
+                continue
             for other in paths[1:]:
+                if other in empty:
+                    continue
                 comparison = compare_orderings(paths[0], other)
                 result.problems.extend(comparison.problems)
                 changes = comparison.changes

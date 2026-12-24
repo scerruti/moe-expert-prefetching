@@ -434,3 +434,32 @@ def test_a_row_far_from_1_fails_the_sum_check(tmp_path):
     rows[3] = ("s0", 0, 3, [p / 2 for p in CLEAR], TOP4)
     write(tmp_path / "run_0_a.parquet", rows)
     assert DeterminismValidator(tmp_path).check_data_quality().invalid_prob_sums == 1
+
+
+# ---------- empty orderings ----------
+
+def test_an_empty_ordering_fails_the_near_tie_check_without_crashing(tmp_path):
+    """#60 review, point 6: an ordering with no rows used to raise AttributeError."""
+    write_grid(tmp_path / "run_0_a.parquet", grid())
+    write(tmp_path / "run_1_a.parquet", [])
+    result = DeterminismValidator(tmp_path, window={"window": 0.003}).check_near_tie()
+    assert result.status == "failed"
+    assert "run_1_a.parquet has no rows" in result.problems
+
+
+def test_an_empty_ordering_0_fails_the_near_tie_check(tmp_path):
+    write(tmp_path / "run_0_a.parquet", [])
+    write_grid(tmp_path / "run_1_a.parquet", grid())
+    result = DeterminismValidator(tmp_path, window={"window": 0.003}).check_near_tie()
+    assert result.status == "failed" and "run_0_a.parquet has no rows" in result.problems
+
+
+def test_a_report_with_an_empty_ordering_is_still_saved(tmp_path):
+    write_grid(tmp_path / "run_0_a.parquet", grid())
+    write_grid(tmp_path / "run_1_a.parquet", grid())
+    write(tmp_path / "run_2_a.parquet", [])
+    validator = DeterminismValidator(tmp_path, window={"window": 0.003})
+    report = validator.validate_all()
+    validator.save_report(report, tmp_path / "report.json")
+    assert report.status == "failed"
+    assert json.loads((tmp_path / "report.json").read_text())["status"] == "failed"
