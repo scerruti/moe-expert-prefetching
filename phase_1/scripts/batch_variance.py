@@ -21,6 +21,7 @@ ATOL = 1e-2
 
 
 def load(path):
+    """Read one ordering: its row keys, its [rows, experts] probabilities, and its chosen experts sorted by ID."""
     table = pq.read_table(path, columns=KEY + ["expert_probs", "selected_experts"])
     df = table.select(KEY).to_pandas()
     n = len(df)
@@ -51,6 +52,13 @@ def check_same_rows(a, b, ref_path, other_path):
 
 
 def compare(ref_path, other_path):
+    """
+    Compare two orderings row by row, matched on KEY.
+
+    Returns one row per routing decision: the largest probability difference
+    (dev), whether the set of chosen experts changed (flip), and whether every
+    probability is identical (bitwise).
+    """
     a, pa_, sa = load(ref_path)
     b, pb_, sb = load(other_path)
     check_same_rows(a, b, ref_path, other_path)
@@ -64,6 +72,7 @@ def compare(ref_path, other_path):
 
 
 def main(folder):
+    """Compare every ordering in folder with ordering 0 and print the breakdowns."""
     folder = Path(folder)
     rows = []
     for dataset in ("gsm8k", "mbpp"):
@@ -99,6 +108,7 @@ def main(folder):
     big, small = df[df.big], df[~df.big]
     print("Cascade test:")
     def share(rows):
+        """The share of these rows that follow an earlier-layer flip, as text."""
         return f"{rows.after_flip.mean():.1%}" if len(rows) else "n/a (no such rows)"
 
     print(f"  rows with dev > {ATOL} that follow an earlier-layer flip on the same token: {share(big)}")

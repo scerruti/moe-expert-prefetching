@@ -3,7 +3,7 @@
 Full data collection pipeline integration (Issue #16).
 
 Orchestrates:
-- Data collection skeleton (Issue #13) — 5 runs, outer/middle/inner loops
+- Collection scope (Issue #109): one full pass per dataset, then 5 orderings of a subset
 - Tokenization (Issue #14) — Model-specific token preparation
 - Forward pass (Issue #15) — Hook-based routing telemetry capture
 - Parquet storage (Issue #7) — Disk persistence with checksums
@@ -75,6 +75,7 @@ class PipelineStats:
     timings: Dict[str, float] = None
 
     def __post_init__(self):
+        """Give each instance its own empty errors list and timings dict."""
         if self.errors is None:
             self.errors = []
         if self.timings is None:
@@ -366,6 +367,7 @@ class FullPipeline:
                               batch.num_layers)
 
         def list_column(matrix: np.ndarray, value_type: pa.DataType) -> pa.ListArray:
+            """Turn a [rows, width] array into a list column without creating Python lists."""
             rows, width = matrix.shape
             offsets = pa.array(np.arange(rows + 1, dtype=np.int32) * width)
             return pa.ListArray.from_arrays(offsets, pa.array(matrix.reshape(-1), type=value_type))
@@ -583,6 +585,9 @@ def run_full_pipeline(
 ) -> PipelineStats:
     """
     Execute full Phase 1 data collection pipeline.
+
+    By default this collects only 100 prompts per dataset, for testing. Pass
+    subset_size=None to collect every prompt.
 
     Args:
         model_name: Model for collection

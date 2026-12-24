@@ -3,13 +3,13 @@
 Generic MoE Model Loader - supports multiple sparse MoE architectures.
 
 Supports:
-- Qwen1.5-MoE-A2.7B (mlp.router for router) - Small, for validation
+- Qwen1.5-MoE-A2.7B (mlp.gate for router) - the Phase 1 model
 - Mixtral 8x7B (block_sparse_moe.gate for router)
 - Qwen3-VL-30B (mlp.gate for router)
 - DeepSeek-V2-Lite (mlp.gate for router)
 
 Usage:
-    loader = ModelLoader("Qwen/Qwen3-VL-30B-A3B-Instruct")
+    loader = ModelLoader("qwen1.5-moe-a2.7b")  # a name from ModelConfig.MODELS
     model, tokenizer, config = loader.load()
 
     # Access router gates for telemetry hooks

@@ -1,3 +1,11 @@
+"""
+Forward hooks that record the router's decision at every MoE layer (Issue #5).
+
+register_router_hooks() attaches one hook per layer. Each hook adds its layer's
+logits, probabilities and top-4 experts to a RoutingDataBuffer, which
+forward_pass.py reads after every batch.
+"""
+
 import torch
 import torch.nn.functional as F
 import queue
@@ -12,9 +20,11 @@ class RoutingDataBuffer:
     Thread-safe buffer to store hook outputs without blocking forward execution.
     """
     def __init__(self):
+        """Start with an empty buffer."""
         self.buffer = queue.Queue()
         
     def add(self, layer_idx, logits, probabilities, topk_indices):
+        """Store one layer's routing for the current batch, copied to the CPU."""
         # Detach and move to CPU immediately to prevent GPU memory leaks 
         # and ensure the main forward pass isn't blocked by subsequent processing.
         self.buffer.put({
@@ -25,6 +35,7 @@ class RoutingDataBuffer:
         })
         
     def get_all(self):
+        """Return everything stored so far, oldest first, and empty the buffer."""
         results = []
         while not self.buffer.empty():
             results.append(self.buffer.get())
@@ -45,6 +56,7 @@ def create_router_hook(layer_idx, data_buffer):
     logger = logging.getLogger(__name__)
 
     def hook(module, input, output):
+        """Record this layer's routing from the gate's output, which are the router logits."""
         try:
             if not isinstance(output, torch.Tensor):
                 raise TypeError(f"Expected the router gate to return a tensor of logits, got {type(output).__name__}")
