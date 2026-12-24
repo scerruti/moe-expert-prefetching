@@ -483,3 +483,83 @@ def test_the_report_does_not_guess_datasets_from_file_names(tmp_path):
     write_grid(tmp_path / "run_1_gsm8k.parquet", grid())
     report = DeterminismValidator(tmp_path).validate_all()
     assert report.datasets == [] and "Datasets: not given" in report.summary
+
+
+# ---------- the overall report status (#60 review, point 7) ----------
+
+WINDOW = {"window": 0.003}
+
+
+def clean_collection(tmp_path):
+    """A small collection where every check can pass: one dataset "a" with its
+    full pass, 5 orderings and a repeat of ordering 0."""
+    full_collection(tmp_path, datasets=("a",), orderings=5)
+    write_grid(tmp_path / "determinism" / "repeat_run_0_a.parquet", grid())
+
+
+def validator_for(tmp_path, **overrides):
+    settings = dict(window=WINDOW, repeat_sets=["a"], datasets=["a"], orderings=5)
+    settings.update(overrides)
+    return DeterminismValidator(tmp_path, **settings)
+
+
+def test_a_clean_complete_collection_passes_the_report(tmp_path):
+    clean_collection(tmp_path)
+    validator = validator_for(tmp_path)
+    report = validator.validate_all()
+    assert report.status == "passed" and report.overall_passed
+    assert "ALL VALIDATION CHECKS PASSED" in report.summary
+    validator.save_report(report, tmp_path / "report.json")
+    saved = json.loads((tmp_path / "report.json").read_text())
+    assert saved["status"] == "passed" and saved["overall_passed"] is True
+
+
+def test_one_bad_probability_sum_fails_the_whole_report(tmp_path):
+    clean_collection(tmp_path)
+    rows = [(s, p, l, probs, sel) for (s, p, l), (probs, sel) in sorted(grid().items())]
+    rows[0] = ("s0", 0, 0, [0.0] * 8, TOP4)
+    write(tmp_path / "full" / "a.parquet", rows)
+    report = validator_for(tmp_path).validate_all()
+    assert report.data_quality.invalid_prob_sums == 1
+    assert report.status == "failed" and not report.overall_passed
+
+
+def _missing_ordering(tmp_path):
+    (tmp_path / "determinism" / "run_4_a.parquet").unlink()
+
+
+def _repeat_differs(tmp_path):
+    nudged = grid()
+    nudged[("s0", 2, 2)] = ([CLEAR[0] - 1e-6, CLEAR[1] + 1e-6] + CLEAR[2:], TOP4)
+    write_grid(tmp_path / "determinism" / "repeat_run_0_a.parquet", nudged)
+
+
+def _missing_rows(tmp_path):
+    fewer = grid()
+    del fewer[("s0", 1, 1)]
+    write_grid(tmp_path / "determinism" / "run_2_a.parquet", fewer)
+
+
+def _bad_sum(tmp_path):
+    rows = [(s, p, l, probs, sel) for (s, p, l), (probs, sel) in sorted(grid().items())]
+    rows[5] = ("s0", 1, 1, [p / 2 for p in CLEAR], TOP4)
+    write(tmp_path / "determinism" / "run_3_a.parquet", rows)
+
+
+@pytest.mark.parametrize("break_it", [_missing_ordering, _repeat_differs, _missing_rows, _bad_sum],
+                         ids=["missing ordering", "repeat differs", "missing rows", "bad sum"])
+def test_any_failed_check_fails_the_report(tmp_path, break_it):
+    clean_collection(tmp_path)
+    break_it(tmp_path)
+    report = validator_for(tmp_path).validate_all()
+    assert report.status == "failed" and not report.overall_passed
+
+
+@pytest.mark.parametrize("overrides", [{"window": None}, {"repeat_sets": None}, {"datasets": None}],
+                         ids=["no window", "no repeat", "no dataset list"])
+def test_any_skipped_check_makes_the_report_incomplete(tmp_path, overrides):
+    clean_collection(tmp_path)
+    if "repeat_sets" in overrides:
+        (tmp_path / "determinism" / "repeat_run_0_a.parquet").unlink()
+    report = validator_for(tmp_path, **overrides).validate_all()
+    assert report.status == "incomplete" and not report.overall_passed
