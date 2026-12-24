@@ -127,6 +127,7 @@ class DataQualityCheckResult:
     inf_count: int = 0
     invalid_prob_sums: int = 0
     invalid_indices: int = 0
+    row_problems: List[str] = field(default_factory=list)  # missing or duplicate rows in full/
     notes: List[str] = field(default_factory=list)
 
 
@@ -272,6 +273,29 @@ def _orderings(folder: Path) -> Dict[str, List[Path]]:
         if m:
             found.setdefault(m.group(2), []).append((int(m.group(1)), path))
     return {ds: [p for _, p in sorted(runs)] for ds, runs in sorted(found.items())}
+
+
+def _full_pass_row_problems(path: Path) -> List[str]:
+    """Missing or duplicate rows in a full pass (#60 review, point 4): each
+    (sequence_id, token_position, layer_index) once, every token at every layer
+    the file has, and each sequence's positions running 0, 1, 2 ... with no gap."""
+    keys = pq.read_table(path, columns=KEY_COLUMNS).to_pandas()
+    where = f"{path.parent.name}/{path.name}"
+    problems = []
+    duplicates = int(keys.duplicated(KEY_COLUMNS).sum())
+    if duplicates:
+        problems.append(f"{where}: {duplicates} duplicate (sequence_id, position, layer) rows")
+    keys = keys.drop_duplicates(KEY_COLUMNS)
+    layers = keys["layer_index"].nunique()
+    per_token = keys.groupby(["sequence_id", "token_position"]).size()
+    short = int((per_token < layers).sum())
+    if short:
+        problems.append(f"{where}: {short} tokens are missing at least one of the {layers} layers")
+    positions = keys.groupby("sequence_id")["token_position"].agg(["nunique", "min", "max"])
+    gaps = int(((positions["min"] != 0) | (positions["max"] + 1 != positions["nunique"])).sum())
+    if gaps:
+        problems.append(f"{where}: {gaps} sequences have gaps in their token positions")
+    return problems
 
 
 def _fingerprint(path: Path) -> str:
@@ -449,6 +473,9 @@ class DeterminismValidator:
                 num_experts = np.repeat(np.where(nonempty, prob_lengths, 60), selected_lengths)
                 result.invalid_indices += int(((selected < 0) | (selected >= num_experts)).sum())
 
+                if parquet_file.parent.name == "full":
+                    result.row_problems.extend(_full_pass_row_problems(parquet_file))
+
             except Exception as e:
                 logger.error(f"Error reading {parquet_file}: {e}")
                 result.notes.append(f"Error reading {parquet_file}: {e}")
@@ -459,6 +486,7 @@ class DeterminismValidator:
             result.inf_count == 0 and
             result.invalid_prob_sums == 0 and
             result.invalid_indices == 0 and
+            not result.row_problems and
             len(result.notes) == 0
         )
 
@@ -470,6 +498,7 @@ class DeterminismValidator:
             logger.error(f"   Inf values: {result.inf_count}")
             logger.error(f"   Invalid prob sums: {result.invalid_prob_sums}")
             logger.error(f"   Invalid indices: {result.invalid_indices}")
+            logger.error(f"   Row problems: {result.row_problems}")
 
         return result
 

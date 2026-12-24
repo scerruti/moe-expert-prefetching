@@ -371,3 +371,40 @@ def test_without_the_collection_plan_the_report_cannot_pass(tmp_path):
     full_collection(tmp_path)
     result = DeterminismValidator(tmp_path).check_collection()
     assert result.status == "not_run"
+
+
+# ---------- rows in the full pass ----------
+
+def full_pass(tmp_path, cells=None, extra_rows=()):
+    (tmp_path / "full").mkdir()
+    cells = grid() if cells is None else cells
+    rows = [(s, p, l, probs, sel) for (s, p, l), (probs, sel) in sorted(cells.items())]
+    write(tmp_path / "full" / "a.parquet", rows + list(extra_rows))
+    return DeterminismValidator(tmp_path).check_data_quality()
+
+
+def test_a_whole_full_pass_passes_data_quality(tmp_path):
+    result = full_pass(tmp_path)
+    assert result.passed and result.row_problems == []
+
+
+def test_a_duplicate_row_in_the_full_pass_fails_data_quality(tmp_path):
+    """#60 review, point 4."""
+    result = full_pass(tmp_path, extra_rows=[("s0", 1, 1, CLEAR, TOP4)])
+    assert not result.passed
+    assert any("1 duplicate" in p for p in result.row_problems)
+
+
+def test_a_token_missing_a_layer_fails_data_quality(tmp_path):
+    cells = grid()
+    del cells[("s0", 2, 3)]
+    result = full_pass(tmp_path, cells)
+    assert not result.passed
+    assert any("1 tokens are missing" in p for p in result.row_problems)
+
+
+def test_a_gap_in_token_positions_fails_data_quality(tmp_path):
+    cells = {key: value for key, value in grid().items() if key[1] != 2}
+    result = full_pass(tmp_path, cells)
+    assert not result.passed
+    assert any("gaps in their token positions" in p for p in result.row_problems)
