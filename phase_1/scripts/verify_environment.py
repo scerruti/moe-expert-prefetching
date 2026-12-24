@@ -1,26 +1,29 @@
 #!/usr/bin/env python3
-"""Validate the Phase 1 Python environment and create required directory structure."""
+"""Check the installed packages against requirements.txt, and create the required directories."""
 
 from __future__ import annotations
 
 import argparse
+import sys
+from importlib import import_module
 from pathlib import Path
 
+# The shared pin check is at the repository root, which isn't on the path when this runs as a script
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-REQUIRED_PACKAGES = [
-    ("torch", "2.14.0"),
-    ("transformers", "5.17.0"),
-    ("datasets", "5.0.1"),
-    ("pyarrow", "25.0.1"),
-    ("tqdm", "4.70.1"),
-]
+from dependency_versions import pinned_requirements, version_mismatches
+
+# The packages the collection can't run without. Their versions come from requirements.txt.
+CORE_PACKAGES = ("torch", "transformers", "datasets", "pyarrow", "tqdm")
 
 
-def get_required_requirements():
-    return REQUIRED_PACKAGES
+def get_required_requirements() -> list[tuple[str, str]]:
+    """The (package, version) pairs pinned in requirements.txt."""
+    return list(pinned_requirements().items())
 
 
 def ensure_directory(path: str) -> Path:
+    """Create a directory if needed, and give an empty one a placeholder README.md."""
     directory = Path(path)
     directory.mkdir(parents=True, exist_ok=True)
     if not any(directory.iterdir()):
@@ -32,21 +35,20 @@ def ensure_directory(path: str) -> Path:
 
 
 def check_dependencies() -> list[str]:
-    missing = []
-    for package, expected_version in REQUIRED_PACKAGES:
+    """Describe every pin that doesn't match, or, if they all match, every core package that can't be imported."""
+    problems = version_mismatches()
+    if problems:
+        return problems  # a wrong version can break imports too, so report the versions first
+    for package in CORE_PACKAGES:
         try:
-            module = __import__(package)
-            actual_version = getattr(module, "__version__", None)
-            if actual_version is None:
-                missing.append(f"{package} ({expected_version} required)")
-            elif actual_version != expected_version:
-                missing.append(f"{package} ({expected_version} required, found {actual_version})")
-        except Exception:
-            missing.append(f"{package} ({expected_version} required)")
-    return missing
+            import_module(package)
+        except Exception as error:  # a broken install can raise anything, and it is reported here
+            problems.append(f"{package}: importing it failed: {type(error).__name__}: {error}")
+    return problems
 
 
 def main() -> int:
+    """Run the checks from the command line. Returns 0 if they pass, 1 if not."""
     parser = argparse.ArgumentParser(description="Validate Phase 1 Python environment setup.")
     parser.add_argument("--create-dirs", action="store_true", help="Create the requested directory structure.")
     args = parser.parse_args()
