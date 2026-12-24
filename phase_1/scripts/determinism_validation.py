@@ -109,6 +109,16 @@ class NearTieCheckResult:
 
 
 @dataclass
+class CollectionCheckResult:
+    """Every dataset the collection ran has its full pass and all its orderings."""
+    status: str = "not_run"  # "passed", "failed" or "not_run"
+    reason: str = ""
+    datasets: List[str] = field(default_factory=list)
+    orderings: Optional[int] = None
+    problems: List[str] = field(default_factory=list)
+
+
+@dataclass
 class DataQualityCheckResult:
     """Result of data quality validation."""
     passed: bool = False
@@ -136,6 +146,7 @@ class ValidationReport:
     """Complete validation report."""
     model: str
     dataset: str
+    collection: CollectionCheckResult = field(default_factory=CollectionCheckResult)
     same_batch: SameBatchCheckResult = field(default_factory=SameBatchCheckResult)
     near_tie: NearTieCheckResult = field(default_factory=NearTieCheckResult)
     data_quality: DataQualityCheckResult = field(default_factory=DataQualityCheckResult)
@@ -320,7 +331,8 @@ class DeterminismValidator:
     """Validate determinism and consistency of routing data."""
 
     def __init__(self, parquet_dir: Path, window: Union[None, Dict[str, Any], Path, str] = None,
-                 repeat_sets: Optional[Sequence[str]] = None):
+                 repeat_sets: Optional[Sequence[str]] = None,
+                 datasets: Optional[Sequence[str]] = None, orderings: Optional[int] = None):
         """
         Args:
             parquet_dir: A collection output directory (with full/ and determinism/
@@ -333,6 +345,10 @@ class DeterminismValidator:
                 is on the model and hardware, so one small fixed set is enough;
                 it is not needed per dataset. Each named set must be present
                 and non-empty. Without names, every repeat found is checked.
+            datasets, orderings: What the collection ran: the dataset names and
+                the number of orderings of each. Each dataset needs a non-empty
+                full/<dataset>.parquet and run_0 ... run_<orderings-1> files
+                that aren't empty. Without both, the report can't pass.
         """
         self.parquet_dir = Path(parquet_dir)
         self.parquet_files = sorted(self.parquet_dir.rglob("*.parquet"))
@@ -340,6 +356,8 @@ class DeterminismValidator:
             window = json.loads(Path(window).read_text())
         self.window = window
         self.repeat_sets = list(repeat_sets) if repeat_sets is not None else None
+        self.datasets = list(datasets) if datasets is not None else None
+        self.orderings = orderings
         logger.info(f"Found {len(self.parquet_files)} parquet files")
 
     def _files_in(self, subdir: str) -> List[Path]:
@@ -353,19 +371,51 @@ class DeterminismValidator:
         logger.info("=" * 60)
 
         report = ValidationReport(model=self._infer_model(), dataset=self._infer_dataset())
+        report.collection = self.check_collection()
         report.data_quality = self.check_data_quality()
         if report.data_quality.passed:
             report.same_batch = self.check_same_batch()
             report.near_tie = self.check_near_tie()
             report.expert_stats = self.analyze_expert_activation()
 
-        failed = (not report.data_quality.passed or report.same_batch.status == "failed"
-                  or report.near_tie.status == "failed")
-        not_run = report.same_batch.status == "not_run" or report.near_tie.status == "not_run"
+        checks = (report.collection, report.same_batch, report.near_tie)
+        failed = not report.data_quality.passed or any(c.status == "failed" for c in checks)
+        not_run = any(c.status == "not_run" for c in checks)
         report.status = "failed" if failed else ("incomplete" if not_run else "passed")
         report.overall_passed = report.status == "passed"
         report.summary = self._generate_summary(report)
         return report
+
+    def check_collection(self) -> CollectionCheckResult:
+        """Every named dataset has a non-empty full pass and every ordering (#60 review, point 3).
+
+        Dataset names and the ordering count come from the caller, so nothing
+        here is specific to a dataset. Without them the check reports "not run"."""
+        result = CollectionCheckResult(datasets=list(self.datasets or []), orderings=self.orderings)
+        if not self.datasets or not self.orderings:
+            result.reason = "the datasets collected and the number of orderings weren't given"
+            logger.warning(f"Collection check NOT RUN: {result.reason}")
+            return result
+        full = self.parquet_dir / "full"
+        determinism = self.parquet_dir / "determinism"
+        if not full.is_dir():
+            result.problems.append("full/ is missing")
+        if not determinism.is_dir():
+            result.problems.append("determinism/ is missing")
+        for dataset in self.datasets:
+            expected = [full / f"{dataset}.parquet"] if full.is_dir() else []
+            if determinism.is_dir():
+                expected += [determinism / f"run_{i}_{dataset}.parquet" for i in range(self.orderings)]
+            for path in expected:
+                where = f"{path.parent.name}/{path.name}"
+                if not path.exists():
+                    result.problems.append(f"{where} is missing")
+                elif pq.ParquetFile(path).metadata.num_rows == 0:
+                    result.problems.append(f"{where} has no rows")
+        result.status = "failed" if result.problems else "passed"
+        log = logger.info if result.status == "passed" else logger.error
+        log(f"Collection check {result.status.upper()}: {result.problems}")
+        return result
 
     def check_data_quality(self) -> DataQualityCheckResult:
         """Validate data quality: no NaN/inf, valid probabilities and indices."""
@@ -567,6 +617,10 @@ class DeterminismValidator:
         """Generate human-readable summary."""
         lines = [f"Model: {report.model}", f"Dataset: {report.dataset}", ""]
         dq = report.data_quality
+        cc = report.collection
+        mark = {"passed": "✅", "failed": "❌", "not_run": "⚠️ "}[cc.status]
+        detail = cc.reason if cc.status == "not_run" else f"{len(cc.datasets)} datasets, {cc.orderings} orderings"
+        lines.append(f"{mark} Collection check: {cc.status.replace('_', ' ').upper()} ({detail})")
         lines.append(f"{'✅' if dq.passed else '❌'} Data quality: {'PASSED' if dq.passed else 'FAILED'} "
                      f"({dq.total_rows} rows)")
 
@@ -586,7 +640,7 @@ class DeterminismValidator:
                 f"{nt.changed_decisions} of {nt.compared_decisions} decisions changed; "
                 f"{nt.root_changes} root changes, {nt.knock_ons} knock-ons; "
                 f"{len(nt.outside_window)} root changes outside the window (warnings to investigate)")
-        for problem in sb.problems + nt.problems:
+        for problem in cc.problems + sb.problems + nt.problems:
             lines.append(f"   - {problem}")
 
         lines.append("")
@@ -603,6 +657,7 @@ class DeterminismValidator:
             "dataset": report.dataset,
             "status": report.status,
             "window_record": self.window,
+            "collection": asdict(report.collection),
             "same_batch": asdict(report.same_batch),
             "near_tie": asdict(report.near_tie),
             "data_quality": asdict(report.data_quality),

@@ -317,3 +317,57 @@ def test_a_check_that_did_not_run_keeps_the_report_from_passing(tmp_path):
     report = DeterminismValidator(tmp_path, window={"window": 0.003}).validate_all()
     assert report.status == "incomplete" and not report.overall_passed
     assert "same-batch" in report.summary.lower() and "not run" in report.summary.lower()
+
+
+# ---------- the collection is complete ----------
+
+def full_collection(tmp_path, datasets=("a", "b"), orderings=5):
+    (tmp_path / "full").mkdir()
+    (tmp_path / "determinism").mkdir()
+    for ds in datasets:
+        write_grid(tmp_path / "full" / f"{ds}.parquet", grid())
+        for i in range(orderings):
+            write_grid(tmp_path / "determinism" / f"run_{i}_{ds}.parquet", grid())
+
+
+def test_a_complete_collection_passes_the_collection_check(tmp_path):
+    full_collection(tmp_path)
+    result = DeterminismValidator(tmp_path, datasets=["a", "b"], orderings=5).check_collection()
+    assert result.status == "passed" and result.problems == []
+
+
+def test_a_missing_dataset_fails_the_collection_check(tmp_path):
+    """#60 review, point 3: a dataset the collection ran must be there."""
+    full_collection(tmp_path, datasets=("a",))
+    result = DeterminismValidator(tmp_path, datasets=["a", "b"], orderings=5).check_collection()
+    assert result.status == "failed"
+    assert "full/b.parquet is missing" in result.problems
+
+
+def test_an_empty_dataset_fails_the_collection_check(tmp_path):
+    full_collection(tmp_path)
+    write(tmp_path / "full" / "b.parquet", [])
+    result = DeterminismValidator(tmp_path, datasets=["a", "b"], orderings=5).check_collection()
+    assert result.status == "failed" and "full/b.parquet has no rows" in result.problems
+
+
+def test_missing_orderings_fail_the_collection_check(tmp_path):
+    full_collection(tmp_path, orderings=2)
+    result = DeterminismValidator(tmp_path, datasets=["a", "b"], orderings=5).check_collection()
+    assert result.status == "failed"
+    assert "determinism/run_4_a.parquet is missing" in result.problems
+
+
+def test_a_missing_full_folder_fails_the_collection_check(tmp_path):
+    full_collection(tmp_path)
+    for f in (tmp_path / "full").iterdir():
+        f.unlink()
+    (tmp_path / "full").rmdir()
+    result = DeterminismValidator(tmp_path, datasets=["a", "b"], orderings=5).check_collection()
+    assert result.status == "failed" and "full/ is missing" in result.problems
+
+
+def test_without_the_collection_plan_the_report_cannot_pass(tmp_path):
+    full_collection(tmp_path)
+    result = DeterminismValidator(tmp_path).check_collection()
+    assert result.status == "not_run"
