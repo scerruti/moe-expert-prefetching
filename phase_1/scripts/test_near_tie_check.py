@@ -278,6 +278,39 @@ def test_without_a_repeat_the_same_batch_check_does_not_run(tmp_path):
     assert result.status == "not_run" and "repeat" in result.reason
 
 
+def test_one_repeated_set_is_enough_for_the_same_batch_check(tmp_path):
+    """#60 review, point 2: the repeat tests the model and hardware, so it isn't
+    needed per dataset (SYSTEM_DESIGN.md, validation step 1)."""
+    write_grid(tmp_path / "run_0_gsm8k.parquet", grid())
+    write_grid(tmp_path / "run_0_mbpp.parquet", grid())
+    write_grid(tmp_path / "repeat_run_0_gsm8k.parquet", grid())
+    assert DeterminismValidator(tmp_path).check_same_batch().status == "passed"
+
+
+def test_a_missing_named_repeat_set_fails_the_same_batch_check(tmp_path):
+    write_grid(tmp_path / "run_0_gsm8k.parquet", grid())
+    write_grid(tmp_path / "run_0_mbpp.parquet", grid())
+    write_grid(tmp_path / "repeat_run_0_gsm8k.parquet", grid())
+    result = DeterminismValidator(tmp_path, repeat_sets=["mbpp"]).check_same_batch()
+    assert result.status == "failed"
+    assert any("named repeat set is missing" in p for p in result.problems)
+
+
+def test_a_named_repeat_set_with_no_files_at_all_fails_not_skips(tmp_path):
+    write_grid(tmp_path / "run_0_gsm8k.parquet", grid())
+    result = DeterminismValidator(tmp_path, repeat_sets=["gsm8k"]).check_same_batch()
+    assert result.status == "failed"
+
+
+def test_an_empty_repeat_fails_the_same_batch_check(tmp_path):
+    write_grid(tmp_path / "run_0_gsm8k.parquet", grid())
+    write_grid(tmp_path / "run_0_mbpp.parquet", grid())
+    write_grid(tmp_path / "repeat_run_0_gsm8k.parquet", grid())
+    write(tmp_path / "repeat_run_0_mbpp.parquet", [])
+    result = DeterminismValidator(tmp_path).check_same_batch()
+    assert result.status == "failed" and result.problems
+
+
 def test_a_check_that_did_not_run_keeps_the_report_from_passing(tmp_path):
     write_grid(tmp_path / "run_0_gsm8k.parquet", grid())
     write_grid(tmp_path / "run_1_gsm8k.parquet", grid())

@@ -31,7 +31,7 @@ import math
 import re
 from dataclasses import dataclass, asdict, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Sequence, Union
 
 import numpy as np
 import pandas as pd
@@ -319,7 +319,8 @@ def compute_window(pilot_dir: Path, target_rate: float = TARGET_RATE, margin: fl
 class DeterminismValidator:
     """Validate determinism and consistency of routing data."""
 
-    def __init__(self, parquet_dir: Path, window: Union[None, Dict[str, Any], Path, str] = None):
+    def __init__(self, parquet_dir: Path, window: Union[None, Dict[str, Any], Path, str] = None,
+                 repeat_sets: Optional[Sequence[str]] = None):
         """
         Args:
             parquet_dir: A collection output directory (with full/ and determinism/
@@ -327,12 +328,18 @@ class DeterminismValidator:
             window: The model's near-tie window record (a dict, or a JSON file
                 written from compute_window). Without one, the near-tie check
                 reports "not run".
+            repeat_sets: The prompt sets the collection repeated for the
+                same-batch check (each repeat_run_0_<set>.parquet). The check
+                is on the model and hardware, so one small fixed set is enough;
+                it is not needed per dataset. Each named set must be present
+                and non-empty. Without names, every repeat found is checked.
         """
         self.parquet_dir = Path(parquet_dir)
         self.parquet_files = sorted(self.parquet_dir.rglob("*.parquet"))
         if isinstance(window, (str, Path)):
             window = json.loads(Path(window).read_text())
         self.window = window
+        self.repeat_sets = list(repeat_sets) if repeat_sets is not None else None
         logger.info(f"Found {len(self.parquet_files)} parquet files")
 
     def _files_in(self, subdir: str) -> List[Path]:
@@ -417,14 +424,25 @@ class DeterminismValidator:
         return result
 
     def check_same_batch(self) -> SameBatchCheckResult:
-        """Ordering 0 run twice with an identical batch must match bitwise."""
+        """Ordering 0 run twice with an identical batch must match bitwise.
+
+        The repeat tests the model and hardware, not a dataset, so it is run on a
+        small fixed prompt set (SYSTEM_DESIGN.md, validation step 1). Each named
+        repeat set must be present, non-empty and identical (#60 review, point 2)."""
         result = SameBatchCheckResult()
         runs = _orderings(self.parquet_dir)
         folder = self.parquet_dir / "determinism" if (self.parquet_dir / "determinism").is_dir() else self.parquet_dir
         repeats = {REPEAT_FILE.match(p.name).group(1): p for p in folder.glob("*.parquet")
                    if REPEAT_FILE.match(p.name)}
-        if not repeats:
-            result.reason = ("no repeated ordering (repeat_run_0_<dataset>.parquet) in the collection, "
+        if self.repeat_sets is not None:
+            for name in self.repeat_sets:
+                if name not in repeats:
+                    result.problems.append(f"repeat_run_0_{name}.parquet: the named repeat set is missing")
+            repeats = {name: path for name, path in repeats.items() if name in self.repeat_sets}
+            if not self.repeat_sets:
+                result.problems.append("repeat_sets names no repeat set")
+        if not repeats and not result.problems:
+            result.reason = ("no repeated ordering (repeat_run_0_<set>.parquet) in the collection, "
                              "so identical batches couldn't be compared")
             logger.warning(f"Same-batch check NOT RUN: {result.reason}")
             return result
@@ -436,6 +454,9 @@ class DeterminismValidator:
             if aligned is None:
                 continue
             _, probs_a, probs_b, sel_a, sel_b = aligned
+            if len(probs_a) == 0:
+                result.problems.append(f"{repeat.name}: no rows to compare")
+                continue
             same = (probs_a == probs_b).all(axis=1) & (sel_a == sel_b).all(axis=1)
             result.compared_rows += len(same)
             result.differing_rows += int((~same).sum())
