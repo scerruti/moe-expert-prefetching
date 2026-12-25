@@ -1,6 +1,6 @@
 # Determinism check: what it requires and why
 
-**Status:** decided November 2026. Implemented in #60 (`phase_1/scripts/determinism_validation.py`), pending review. Discussion: #114, #105, #128.
+**Status:** decided November 2026. Implemented in #60 (`phase_1/scripts/determinism_validation.py`), merged 25 December. Discussion: #114, #105, #128.
 
 ## The problem
 
