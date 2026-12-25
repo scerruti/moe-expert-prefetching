@@ -34,7 +34,7 @@ import math
 import re
 from dataclasses import dataclass, asdict, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Sequence, Union
 
 import numpy as np
 import pandas as pd
@@ -114,6 +114,16 @@ class NearTieCheckResult:
 
 
 @dataclass
+class CollectionCheckResult:
+    """Every dataset the collection ran has its full pass and all its orderings."""
+    status: str = "not_run"  # "passed", "failed" or "not_run"
+    reason: str = ""
+    datasets: List[str] = field(default_factory=list)
+    orderings: Optional[int] = None
+    problems: List[str] = field(default_factory=list)
+
+
+@dataclass
 class DataQualityCheckResult:
     """Result of data quality validation."""
     passed: bool = False
@@ -122,6 +132,7 @@ class DataQualityCheckResult:
     inf_count: int = 0
     invalid_prob_sums: int = 0
     invalid_indices: int = 0
+    row_problems: List[str] = field(default_factory=list)  # missing or duplicate rows in full/
     notes: List[str] = field(default_factory=list)
 
 
@@ -140,7 +151,8 @@ class ExpertActivationStats:
 class ValidationReport:
     """Complete validation report."""
     model: str
-    dataset: str
+    datasets: List[str]  # exactly the datasets the caller says were collected (#142)
+    collection: CollectionCheckResult = field(default_factory=CollectionCheckResult)
     same_batch: SameBatchCheckResult = field(default_factory=SameBatchCheckResult)
     near_tie: NearTieCheckResult = field(default_factory=NearTieCheckResult)
     data_quality: DataQualityCheckResult = field(default_factory=DataQualityCheckResult)
@@ -243,7 +255,12 @@ def compare_orderings(path_a: Path, path_b: Path) -> OrderingComparison:
     problems: List[str] = []
     aligned = _align(Path(path_a), Path(path_b), problems)
     if aligned is None:
-        empty = pd.DataFrame(columns=KEY_COLUMNS + ["gap", "is_root"])
+        # Typed columns, so filtering on is_root still works on no rows (#60 review, point 6)
+        empty = pd.DataFrame({"sequence_id": pd.Series(dtype=object),
+                              "token_position": pd.Series(dtype=np.int64),
+                              "layer_index": pd.Series(dtype=np.int64),
+                              "gap": pd.Series(dtype=np.float64),
+                              "is_root": pd.Series(dtype=bool)})
         return OrderingComparison(empty, 0, 0, problems)
     keys, probs_a, probs_b, sel_a, sel_b = aligned
     k = sel_a.shape[1]
@@ -266,6 +283,29 @@ def _orderings(folder: Path) -> Dict[str, List[Path]]:
         if m:
             found.setdefault(m.group(2), []).append((int(m.group(1)), path))
     return {ds: [p for _, p in sorted(runs)] for ds, runs in sorted(found.items())}
+
+
+def _full_pass_row_problems(path: Path) -> List[str]:
+    """Missing or duplicate rows in a full pass (#60 review, point 4): each
+    (sequence_id, token_position, layer_index) once, every token at every layer
+    the file has, and each sequence's positions running 0, 1, 2 ... with no gap."""
+    keys = pq.read_table(path, columns=KEY_COLUMNS).to_pandas()
+    where = f"{path.parent.name}/{path.name}"
+    problems = []
+    duplicates = int(keys.duplicated(KEY_COLUMNS).sum())
+    if duplicates:
+        problems.append(f"{where}: {duplicates} duplicate (sequence_id, position, layer) rows")
+    keys = keys.drop_duplicates(KEY_COLUMNS)
+    layers = keys["layer_index"].nunique()
+    per_token = keys.groupby(["sequence_id", "token_position"]).size()
+    short = int((per_token < layers).sum())
+    if short:
+        problems.append(f"{where}: {short} tokens are missing at least one of the {layers} layers")
+    positions = keys.groupby("sequence_id")["token_position"].agg(["nunique", "min", "max"])
+    gaps = int(((positions["min"] != 0) | (positions["max"] + 1 != positions["nunique"])).sum())
+    if gaps:
+        problems.append(f"{where}: {gaps} sequences have gaps in their token positions")
+    return problems
 
 
 def _fingerprint(path: Path) -> str:
@@ -342,7 +382,9 @@ def _pilot_model(pilot_dir: Path, model: Optional[str]) -> str:
 class DeterminismValidator:
     """Validate determinism and consistency of routing data."""
 
-    def __init__(self, parquet_dir: Path, window: Union[None, Dict[str, Any], Path, str] = None):
+    def __init__(self, parquet_dir: Path, window: Union[None, Dict[str, Any], Path, str] = None,
+                 repeat_sets: Optional[Sequence[str]] = None,
+                 datasets: Optional[Sequence[str]] = None, orderings: Optional[int] = None):
         """
         Args:
             parquet_dir: A collection output directory (with full/ and determinism/
@@ -350,6 +392,15 @@ class DeterminismValidator:
             window: The model's near-tie window record (a dict, or a JSON file
                 written from compute_window). Without one, the near-tie check
                 reports "not run".
+            repeat_sets: The prompt sets the collection repeated for the
+                same-batch check (each repeat_run_0_<set>.parquet). The check
+                is on the model and hardware, so one small fixed set is enough;
+                it is not needed per dataset. Each named set must be present
+                and non-empty. Without names, every repeat found is checked.
+            datasets, orderings: What the collection ran: the dataset names and
+                the number of orderings of each. Each dataset needs a non-empty
+                full/<dataset>.parquet and run_0 ... run_<orderings-1> files
+                that aren't empty. Without both, the report can't pass.
         """
         self.parquet_dir = Path(parquet_dir)
         self.parquet_files = sorted(self.parquet_dir.rglob("*.parquet"))
@@ -357,6 +408,9 @@ class DeterminismValidator:
             window = json.loads(Path(window).read_text())
         self.window = window
         self.manifest: Optional[Dict[str, Any]] = None
+        self.repeat_sets = list(repeat_sets) if repeat_sets is not None else None
+        self.datasets = list(datasets) if datasets is not None else None
+        self.orderings = orderings
         logger.info(f"Found {len(self.parquet_files)} parquet files")
 
     def _files_in(self, subdir: str) -> List[Path]:
@@ -385,20 +439,52 @@ class DeterminismValidator:
                 raise ManifestError(f"The window record is for {window_model!r}, but this collection "
                                     f"ran {model!r} (from its manifest.json)")
 
-        report = ValidationReport(model=model, dataset=self._infer_dataset())
+        report = ValidationReport(model=model, datasets=list(self.datasets or []))
+        report.collection = self.check_collection()
         report.data_quality = self.check_data_quality()
         if report.data_quality.passed:
             report.same_batch = self.check_same_batch()
             report.near_tie = self.check_near_tie()
             report.expert_stats = self.analyze_expert_activation()
 
-        failed = (not report.data_quality.passed or report.same_batch.status == "failed"
-                  or report.near_tie.status == "failed")
-        not_run = report.same_batch.status == "not_run" or report.near_tie.status == "not_run"
+        checks = (report.collection, report.same_batch, report.near_tie)
+        failed = not report.data_quality.passed or any(c.status == "failed" for c in checks)
+        not_run = any(c.status == "not_run" for c in checks)
         report.status = "failed" if failed else ("incomplete" if not_run else "passed")
         report.overall_passed = report.status == "passed"
         report.summary = self._generate_summary(report)
         return report
+
+    def check_collection(self) -> CollectionCheckResult:
+        """Every named dataset has a non-empty full pass and every ordering (#60 review, point 3).
+
+        Dataset names and the ordering count come from the caller, so nothing
+        here is specific to a dataset. Without them the check reports "not run"."""
+        result = CollectionCheckResult(datasets=list(self.datasets or []), orderings=self.orderings)
+        if not self.datasets or not self.orderings:
+            result.reason = "the datasets collected and the number of orderings weren't given"
+            logger.warning(f"Collection check NOT RUN: {result.reason}")
+            return result
+        full = self.parquet_dir / "full"
+        determinism = self.parquet_dir / "determinism"
+        if not full.is_dir():
+            result.problems.append("full/ is missing")
+        if not determinism.is_dir():
+            result.problems.append("determinism/ is missing")
+        for dataset in self.datasets:
+            expected = [full / f"{dataset}.parquet"] if full.is_dir() else []
+            if determinism.is_dir():
+                expected += [determinism / f"run_{i}_{dataset}.parquet" for i in range(self.orderings)]
+            for path in expected:
+                where = f"{path.parent.name}/{path.name}"
+                if not path.exists():
+                    result.problems.append(f"{where} is missing")
+                elif pq.ParquetFile(path).metadata.num_rows == 0:
+                    result.problems.append(f"{where} has no rows")
+        result.status = "failed" if result.problems else "passed"
+        log = logger.info if result.status == "passed" else logger.error
+        log(f"Collection check {result.status.upper()}: {result.problems}")
+        return result
 
     def check_data_quality(self) -> DataQualityCheckResult:
         """Validate data quality: no NaN/inf, valid probabilities and indices."""
@@ -416,21 +502,27 @@ class DeterminismValidator:
                 result.nan_count += int(np.isnan(probs).sum())
                 result.inf_count += int(np.isinf(probs).sum())
 
-                # Probability sums should be ~1.0 (rows summing to 0 or NaN are skipped)
+                # Every row's probabilities must sum to 1.0 within 0.01. The router's
+                # softmax never gives an empty or all-zero row, so those fail too
+                # (#60 review, point 5). Rows with NaN are counted under nan_count.
                 nonempty = prob_lengths > 0
                 sums = np.zeros(len(prob_lengths))
                 if probs.size:
                     offsets = np.concatenate([[0], np.cumsum(prob_lengths)[:-1]])
                     sums[nonempty] = np.add.reduceat(probs, offsets[nonempty])
                 with np.errstate(invalid="ignore"):
-                    bad_sum = (sums > 0) & ~((sums >= 0.99) & (sums <= 1.01))
+                    bad_sum = ~np.isnan(sums) & ~((sums >= 0.99) & (sums <= 1.01))
                 result.invalid_prob_sums += int(bad_sum.sum())
 
-                # Selected experts must index into that row's expert_probs
+                # Selected experts must index into that row's expert_probs; a row
+                # with no probabilities has no valid index
                 selected_lengths = _list_lengths(table.column("selected_experts"))
                 selected = _list_values(table.column("selected_experts")).astype(np.int64)
-                num_experts = np.repeat(np.where(nonempty, prob_lengths, 60), selected_lengths)
+                num_experts = np.repeat(prob_lengths, selected_lengths)
                 result.invalid_indices += int(((selected < 0) | (selected >= num_experts)).sum())
+
+                if parquet_file.parent.name == "full":
+                    result.row_problems.extend(_full_pass_row_problems(parquet_file))
 
             except Exception as e:
                 logger.error(f"Error reading {parquet_file}: {e}")
@@ -442,6 +534,7 @@ class DeterminismValidator:
             result.inf_count == 0 and
             result.invalid_prob_sums == 0 and
             result.invalid_indices == 0 and
+            not result.row_problems and
             len(result.notes) == 0
         )
 
@@ -453,18 +546,30 @@ class DeterminismValidator:
             logger.error(f"   Inf values: {result.inf_count}")
             logger.error(f"   Invalid prob sums: {result.invalid_prob_sums}")
             logger.error(f"   Invalid indices: {result.invalid_indices}")
+            logger.error(f"   Row problems: {result.row_problems}")
 
         return result
 
     def check_same_batch(self) -> SameBatchCheckResult:
-        """Ordering 0 run twice with an identical batch must match bitwise."""
+        """Ordering 0 run twice with an identical batch must match bitwise.
+
+        The repeat tests the model and hardware, not a dataset, so it is run on a
+        small fixed prompt set (SYSTEM_DESIGN.md, validation step 1). Each named
+        repeat set must be present, non-empty and identical (#60 review, point 2)."""
         result = SameBatchCheckResult()
         runs = _orderings(self.parquet_dir)
         folder = self.parquet_dir / "determinism" if (self.parquet_dir / "determinism").is_dir() else self.parquet_dir
         repeats = {REPEAT_FILE.match(p.name).group(1): p for p in folder.glob("*.parquet")
                    if REPEAT_FILE.match(p.name)}
-        if not repeats:
-            result.reason = ("no repeated ordering (repeat_run_0_<dataset>.parquet) in the collection, "
+        if self.repeat_sets is not None:
+            for name in self.repeat_sets:
+                if name not in repeats:
+                    result.problems.append(f"repeat_run_0_{name}.parquet: the named repeat set is missing")
+            repeats = {name: path for name, path in repeats.items() if name in self.repeat_sets}
+            if not self.repeat_sets:
+                result.problems.append("repeat_sets names no repeat set")
+        if not repeats and not result.problems:
+            result.reason = ("no repeated ordering (repeat_run_0_<set>.parquet) in the collection, "
                              "so identical batches couldn't be compared")
             logger.warning(f"Same-batch check NOT RUN: {result.reason}")
             return result
@@ -476,6 +581,9 @@ class DeterminismValidator:
             if aligned is None:
                 continue
             _, probs_a, probs_b, sel_a, sel_b = aligned
+            if len(probs_a) == 0:
+                result.problems.append(f"{repeat.name}: no rows to compare")
+                continue
             same = (probs_a == probs_b).all(axis=1) & (sel_a == sel_b).all(axis=1)
             result.compared_rows += len(same)
             result.differing_rows += int((~same).sum())
@@ -490,13 +598,13 @@ class DeterminismValidator:
         """Root changes across batch orders, checked against the model's near-tie window.
 
         Root changes outside the window are warnings to investigate, not failures.
-        Missing or duplicate rows, or too few orderings, fail the check."""
+        Missing or duplicate rows, or too few orderings, fail the check, with or
+        without a window record. Without one, only the comparison with the window
+        is skipped, and clean data reports "not run" (#60 review, point 1)."""
         result = NearTieCheckResult()
-        if not self.window or "window" not in self.window:
-            result.reason = "no near-tie window record for this model (see compute_window)"
-            logger.warning(f"Near-tie check NOT RUN: {result.reason}")
-            return result
-        result.window = float(self.window["window"])
+        has_window = bool(self.window) and "window" in self.window
+        if has_window:
+            result.window = float(self.window["window"])
         runs = _orderings(self.parquet_dir)
         if not runs:
             result.problems.append("no run_<n>_<dataset>.parquet orderings to compare")
@@ -505,7 +613,15 @@ class DeterminismValidator:
             if len(paths) < 2:
                 result.problems.append(f"{dataset}: {len(paths)} ordering; at least 2 are needed")
                 continue
+            # An ordering with no rows is a problem to report, not a crash, so
+            # the report is still saved (#60 review, point 6)
+            empty = [path for path in paths if pq.ParquetFile(path).metadata.num_rows == 0]
+            result.problems.extend(f"{path.name} has no rows" for path in empty)
+            if paths[0] in empty:
+                continue
             for other in paths[1:]:
+                if other in empty:
+                    continue
                 comparison = compare_orderings(paths[0], other)
                 result.problems.extend(comparison.problems)
                 changes = comparison.changes
@@ -515,16 +631,22 @@ class DeterminismValidator:
                 result.root_changes += len(roots)
                 result.knock_ons += len(changes) - len(roots)
                 root_gaps.extend(roots.gap.tolist())
+                if not has_window:
+                    continue
                 for row in roots[roots.gap > result.window].itertuples(index=False):
                     result.outside_window.append({
                         "dataset": dataset, "ordering": other.name, "sequence_id": row.sequence_id,
                         "token_position": int(row.token_position), "layer_index": int(row.layer_index),
                         "gap": float(row.gap)})
         result.largest_root_gap = float(max(root_gaps)) if root_gaps else None
-        result.status = "failed" if result.problems else "ran"
         if result.problems:
+            result.status = "failed"
             logger.error(f"Near-tie check FAILED: {result.problems}")
+        elif not has_window:
+            result.reason = "no near-tie window record for this model (see compute_window)"
+            logger.warning(f"Near-tie check NOT RUN: {result.reason}")
         else:
+            result.status = "ran"
             logger.info(f"Near-tie check: {result.changed_decisions} of {result.compared_decisions} "
                         f"decisions changed; {result.root_changes} root changes, {result.knock_ons} "
                         f"knock-ons; {len(result.outside_window)} outside the window {result.window:.6f}")
@@ -564,18 +686,16 @@ class DeterminismValidator:
         logger.info(f"✅ Analyzed {len(stats_list)} layers")
         return stats_list
 
-    def _infer_dataset(self) -> str:
-        """Infer dataset from parquet filenames."""
-        if any("gsm8k" in f.name for f in self.parquet_files):
-            return "gsm8k"
-        if any("mbpp" in f.name for f in self.parquet_files):
-            return "mbpp"
-        return "mixed"
 
     def _generate_summary(self, report: ValidationReport) -> str:
         """Generate human-readable summary."""
-        lines = [f"Model: {report.model}", f"Dataset: {report.dataset}", ""]
+        lines = [f"Model: {report.model}",
+                 f"Datasets: {', '.join(report.datasets) if report.datasets else 'not given'}", ""]
         dq = report.data_quality
+        cc = report.collection
+        mark = {"passed": "✅", "failed": "❌", "not_run": "⚠️ "}[cc.status]
+        detail = cc.reason if cc.status == "not_run" else f"{len(cc.datasets)} datasets, {cc.orderings} orderings"
+        lines.append(f"{mark} Collection check: {cc.status.replace('_', ' ').upper()} ({detail})")
         lines.append(f"{'✅' if dq.passed else '❌'} Data quality: {'PASSED' if dq.passed else 'FAILED'} "
                      f"({dq.total_rows} rows)")
 
@@ -589,12 +709,13 @@ class DeterminismValidator:
             lines.append(f"⚠️  Near-tie check: NOT RUN ({nt.reason})")
         else:
             mark = "❌" if nt.status == "failed" else ("⚠️ " if nt.outside_window else "✅")
+            window = f"window {nt.window:.6f}" if nt.window is not None else "no window record"
             lines.append(
-                f"{mark} Near-tie check ({nt.comparison}; window {nt.window:.6f}): "
+                f"{mark} Near-tie check ({nt.comparison}; {window}): "
                 f"{nt.changed_decisions} of {nt.compared_decisions} decisions changed; "
                 f"{nt.root_changes} root changes, {nt.knock_ons} knock-ons; "
                 f"{len(nt.outside_window)} root changes outside the window (warnings to investigate)")
-        for problem in sb.problems + nt.problems:
+        for problem in cc.problems + sb.problems + nt.problems:
             lines.append(f"   - {problem}")
 
         lines.append("")
@@ -608,10 +729,11 @@ class DeterminismValidator:
         output_path.parent.mkdir(parents=True, exist_ok=True)
         report_dict = {
             "model": report.model,
-            "dataset": report.dataset,
+            "datasets": report.datasets,
             "status": report.status,
             "window_record": self.window,
             "manifest": self.manifest,
+            "collection": asdict(report.collection),
             "same_batch": asdict(report.same_batch),
             "near_tie": asdict(report.near_tie),
             "data_quality": asdict(report.data_quality),

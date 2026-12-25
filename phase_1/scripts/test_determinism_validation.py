@@ -199,7 +199,7 @@ def test_validation_report_generation():
 
         assert isinstance(report, ValidationReport)
         assert report.model is not None
-        assert report.dataset is not None
+        assert report.datasets is not None
         logger.info("\n" + report.summary)
 
 
@@ -231,7 +231,7 @@ def test_report_persistence():
             loaded = json.load(f)
 
         assert loaded["model"] == report.model
-        assert loaded["dataset"] == report.dataset
+        assert loaded["datasets"] == report.datasets
         logger.info(f"✅ Report loaded and verified")
 
 

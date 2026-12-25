@@ -69,7 +69,7 @@ def test_report_with_numpy_values_saves_as_json(tmp_path):
 
     from determinism_validation import ExpertActivationStats, ValidationReport
 
-    report = ValidationReport(model="qwen1.5-moe-a2.7b", dataset="gsm8k")
+    report = ValidationReport(model="qwen1.5-moe-a2.7b", datasets=["gsm8k"])
     report.near_tie.largest_root_gap = np.float32(0.125)
     report.expert_stats = [ExpertActivationStats(
         layer_index=0,

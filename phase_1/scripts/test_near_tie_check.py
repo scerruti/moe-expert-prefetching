@@ -220,6 +220,32 @@ def test_without_a_window_record_the_check_does_not_run(tmp_path):
     assert result.status == "not_run" and "window" in result.reason
 
 
+def test_without_a_window_record_missing_rows_still_fail_the_check(tmp_path):
+    """#60 review, point 1: the notebook passes no window, so data problems must
+    still be found without one."""
+    base = grid()
+    write_grid(tmp_path / "run_0_gsm8k.parquet", base)
+    fewer = dict(base)
+    del fewer[("s0", 0, 0)]
+    write_grid(tmp_path / "run_1_gsm8k.parquet", fewer)
+    result = DeterminismValidator(tmp_path).check_near_tie()
+    assert result.status == "failed"
+    assert any("not in both" in p for p in result.problems)
+
+
+def test_a_failed_check_without_a_window_record_still_writes_a_summary(tmp_path):
+    write_grid(tmp_path / "run_0_gsm8k.parquet", grid())
+    report = DeterminismValidator(tmp_path).validate_all()
+    assert report.near_tie.status == "failed" and "no window record" in report.summary
+
+
+def test_without_a_window_record_too_few_orderings_fail_the_check(tmp_path):
+    write_grid(tmp_path / "run_0_gsm8k.parquet", grid())
+    result = DeterminismValidator(tmp_path).check_near_tie()
+    assert result.status == "failed"
+    assert any("at least 2" in p for p in result.problems)
+
+
 def test_the_window_can_be_read_from_a_record_file(tmp_path):
     record = tmp_path / "window.json"
     record.write_text(json.dumps({"window": 0.003, "pilot": "trial"}))
@@ -253,6 +279,39 @@ def test_without_a_repeat_the_same_batch_check_does_not_run(tmp_path):
     assert result.status == "not_run" and "repeat" in result.reason
 
 
+def test_one_repeated_set_is_enough_for_the_same_batch_check(tmp_path):
+    """#60 review, point 2: the repeat tests the model and hardware, so it isn't
+    needed per dataset (SYSTEM_DESIGN.md, validation step 1)."""
+    write_grid(tmp_path / "run_0_gsm8k.parquet", grid())
+    write_grid(tmp_path / "run_0_mbpp.parquet", grid())
+    write_grid(tmp_path / "repeat_run_0_gsm8k.parquet", grid())
+    assert DeterminismValidator(tmp_path).check_same_batch().status == "passed"
+
+
+def test_a_missing_named_repeat_set_fails_the_same_batch_check(tmp_path):
+    write_grid(tmp_path / "run_0_gsm8k.parquet", grid())
+    write_grid(tmp_path / "run_0_mbpp.parquet", grid())
+    write_grid(tmp_path / "repeat_run_0_gsm8k.parquet", grid())
+    result = DeterminismValidator(tmp_path, repeat_sets=["mbpp"]).check_same_batch()
+    assert result.status == "failed"
+    assert any("named repeat set is missing" in p for p in result.problems)
+
+
+def test_a_named_repeat_set_with_no_files_at_all_fails_not_skips(tmp_path):
+    write_grid(tmp_path / "run_0_gsm8k.parquet", grid())
+    result = DeterminismValidator(tmp_path, repeat_sets=["gsm8k"]).check_same_batch()
+    assert result.status == "failed"
+
+
+def test_an_empty_repeat_fails_the_same_batch_check(tmp_path):
+    write_grid(tmp_path / "run_0_gsm8k.parquet", grid())
+    write_grid(tmp_path / "run_0_mbpp.parquet", grid())
+    write_grid(tmp_path / "repeat_run_0_gsm8k.parquet", grid())
+    write(tmp_path / "repeat_run_0_mbpp.parquet", [])
+    result = DeterminismValidator(tmp_path).check_same_batch()
+    assert result.status == "failed" and result.problems
+
+
 def test_a_check_that_did_not_run_keeps_the_report_from_passing(tmp_path):
     write_grid(tmp_path / "run_0_gsm8k.parquet", grid())
     write_grid(tmp_path / "run_1_gsm8k.parquet", grid())
@@ -260,3 +319,249 @@ def test_a_check_that_did_not_run_keeps_the_report_from_passing(tmp_path):
     report = DeterminismValidator(tmp_path, window={"model": "toy-moe", "window": 0.003}).validate_all()
     assert report.status == "incomplete" and not report.overall_passed
     assert "same-batch" in report.summary.lower() and "not run" in report.summary.lower()
+
+
+# ---------- the collection is complete ----------
+
+def full_collection(tmp_path, datasets=("a", "b"), orderings=5):
+    (tmp_path / "full").mkdir()
+    (tmp_path / "determinism").mkdir()
+    for ds in datasets:
+        write_grid(tmp_path / "full" / f"{ds}.parquet", grid())
+        for i in range(orderings):
+            write_grid(tmp_path / "determinism" / f"run_{i}_{ds}.parquet", grid())
+
+
+def test_a_complete_collection_passes_the_collection_check(tmp_path):
+    full_collection(tmp_path)
+    result = DeterminismValidator(tmp_path, datasets=["a", "b"], orderings=5).check_collection()
+    assert result.status == "passed" and result.problems == []
+
+
+def test_a_missing_dataset_fails_the_collection_check(tmp_path):
+    """#60 review, point 3: a dataset the collection ran must be there."""
+    full_collection(tmp_path, datasets=("a",))
+    result = DeterminismValidator(tmp_path, datasets=["a", "b"], orderings=5).check_collection()
+    assert result.status == "failed"
+    assert "full/b.parquet is missing" in result.problems
+
+
+def test_an_empty_dataset_fails_the_collection_check(tmp_path):
+    full_collection(tmp_path)
+    write(tmp_path / "full" / "b.parquet", [])
+    result = DeterminismValidator(tmp_path, datasets=["a", "b"], orderings=5).check_collection()
+    assert result.status == "failed" and "full/b.parquet has no rows" in result.problems
+
+
+def test_missing_orderings_fail_the_collection_check(tmp_path):
+    full_collection(tmp_path, orderings=2)
+    result = DeterminismValidator(tmp_path, datasets=["a", "b"], orderings=5).check_collection()
+    assert result.status == "failed"
+    assert "determinism/run_4_a.parquet is missing" in result.problems
+
+
+def test_a_missing_full_folder_fails_the_collection_check(tmp_path):
+    full_collection(tmp_path)
+    for f in (tmp_path / "full").iterdir():
+        f.unlink()
+    (tmp_path / "full").rmdir()
+    result = DeterminismValidator(tmp_path, datasets=["a", "b"], orderings=5).check_collection()
+    assert result.status == "failed" and "full/ is missing" in result.problems
+
+
+def test_without_the_collection_plan_the_report_cannot_pass(tmp_path):
+    full_collection(tmp_path)
+    result = DeterminismValidator(tmp_path).check_collection()
+    assert result.status == "not_run"
+
+
+# ---------- rows in the full pass ----------
+
+def full_pass(tmp_path, cells=None, extra_rows=()):
+    (tmp_path / "full").mkdir()
+    cells = grid() if cells is None else cells
+    rows = [(s, p, l, probs, sel) for (s, p, l), (probs, sel) in sorted(cells.items())]
+    write(tmp_path / "full" / "a.parquet", rows + list(extra_rows))
+    return DeterminismValidator(tmp_path).check_data_quality()
+
+
+def test_a_whole_full_pass_passes_data_quality(tmp_path):
+    result = full_pass(tmp_path)
+    assert result.passed and result.row_problems == []
+
+
+def test_a_duplicate_row_in_the_full_pass_fails_data_quality(tmp_path):
+    """#60 review, point 4."""
+    result = full_pass(tmp_path, extra_rows=[("s0", 1, 1, CLEAR, TOP4)])
+    assert not result.passed
+    assert any("1 duplicate" in p for p in result.row_problems)
+
+
+def test_a_token_missing_a_layer_fails_data_quality(tmp_path):
+    cells = grid()
+    del cells[("s0", 2, 3)]
+    result = full_pass(tmp_path, cells)
+    assert not result.passed
+    assert any("1 tokens are missing" in p for p in result.row_problems)
+
+
+def test_a_gap_in_token_positions_fails_data_quality(tmp_path):
+    cells = {key: value for key, value in grid().items() if key[1] != 2}
+    result = full_pass(tmp_path, cells)
+    assert not result.passed
+    assert any("gaps in their token positions" in p for p in result.row_problems)
+
+
+# ---------- probability sums ----------
+
+def test_an_all_zero_row_fails_the_sum_check(tmp_path):
+    """#60 review, point 5: the router's softmax never gives all zeros."""
+    rows = [(s, p, l, probs, sel) for (s, p, l), (probs, sel) in sorted(grid().items())]
+    rows[3] = ("s0", 0, 3, [0.0] * 8, TOP4)
+    write(tmp_path / "run_0_a.parquet", rows)
+    result = DeterminismValidator(tmp_path).check_data_quality()
+    assert not result.passed and result.invalid_prob_sums == 1
+
+
+def test_an_empty_row_fails_the_sum_check(tmp_path):
+    rows = [(s, p, l, probs, sel) for (s, p, l), (probs, sel) in sorted(grid().items())]
+    rows[3] = ("s0", 0, 3, [], [])
+    write(tmp_path / "run_0_a.parquet", rows)
+    result = DeterminismValidator(tmp_path).check_data_quality()
+    assert not result.passed and result.invalid_prob_sums == 1
+
+
+def test_a_row_far_from_1_fails_the_sum_check(tmp_path):
+    rows = [(s, p, l, probs, sel) for (s, p, l), (probs, sel) in sorted(grid().items())]
+    rows[3] = ("s0", 0, 3, [p / 2 for p in CLEAR], TOP4)
+    write(tmp_path / "run_0_a.parquet", rows)
+    assert DeterminismValidator(tmp_path).check_data_quality().invalid_prob_sums == 1
+
+
+# ---------- empty orderings ----------
+
+def test_an_empty_ordering_fails_the_near_tie_check_without_crashing(tmp_path):
+    """#60 review, point 6: an ordering with no rows used to raise AttributeError."""
+    write_grid(tmp_path / "run_0_a.parquet", grid())
+    write(tmp_path / "run_1_a.parquet", [])
+    result = DeterminismValidator(tmp_path, window={"window": 0.003}).check_near_tie()
+    assert result.status == "failed"
+    assert "run_1_a.parquet has no rows" in result.problems
+
+
+def test_an_empty_ordering_0_fails_the_near_tie_check(tmp_path):
+    write(tmp_path / "run_0_a.parquet", [])
+    write_grid(tmp_path / "run_1_a.parquet", grid())
+    result = DeterminismValidator(tmp_path, window={"window": 0.003}).check_near_tie()
+    assert result.status == "failed" and "run_0_a.parquet has no rows" in result.problems
+
+
+def test_a_report_with_an_empty_ordering_is_still_saved(tmp_path):
+    write_grid(tmp_path / "run_0_a.parquet", grid())
+    write_grid(tmp_path / "run_1_a.parquet", grid())
+    write(tmp_path / "run_2_a.parquet", [])
+    validator = DeterminismValidator(tmp_path, window={"window": 0.003})
+    report = validator.validate_all()
+    validator.save_report(report, tmp_path / "report.json")
+    assert report.status == "failed"
+    assert json.loads((tmp_path / "report.json").read_text())["status"] == "failed"
+
+
+# ---------- which datasets the report covers ----------
+
+def test_the_report_lists_every_dataset_it_was_given(tmp_path):
+    """#142: a two-dataset collection is not summarised as its first dataset."""
+    full_collection(tmp_path, datasets=("a", "b"))
+    validator = DeterminismValidator(tmp_path, datasets=["a", "b"], orderings=5)
+    report = validator.validate_all()
+    assert report.datasets == ["a", "b"]
+    assert "Datasets: a, b" in report.summary
+    validator.save_report(report, tmp_path / "report.json")
+    assert json.loads((tmp_path / "report.json").read_text())["datasets"] == ["a", "b"]
+
+
+def test_the_report_does_not_guess_datasets_from_file_names(tmp_path):
+    write_grid(tmp_path / "run_0_gsm8k.parquet", grid())
+    write_grid(tmp_path / "run_1_gsm8k.parquet", grid())
+    report = DeterminismValidator(tmp_path).validate_all()
+    assert report.datasets == [] and "Datasets: not given" in report.summary
+
+
+# ---------- the overall report status (#60 review, point 7) ----------
+
+WINDOW = {"window": 0.003}
+
+
+def clean_collection(tmp_path):
+    """A small collection where every check can pass: one dataset "a" with its
+    full pass, 5 orderings and a repeat of ordering 0."""
+    full_collection(tmp_path, datasets=("a",), orderings=5)
+    write_grid(tmp_path / "determinism" / "repeat_run_0_a.parquet", grid())
+
+
+def validator_for(tmp_path, **overrides):
+    settings = dict(window=WINDOW, repeat_sets=["a"], datasets=["a"], orderings=5)
+    settings.update(overrides)
+    return DeterminismValidator(tmp_path, **settings)
+
+
+def test_a_clean_complete_collection_passes_the_report(tmp_path):
+    clean_collection(tmp_path)
+    validator = validator_for(tmp_path)
+    report = validator.validate_all()
+    assert report.status == "passed" and report.overall_passed
+    assert "ALL VALIDATION CHECKS PASSED" in report.summary
+    validator.save_report(report, tmp_path / "report.json")
+    saved = json.loads((tmp_path / "report.json").read_text())
+    assert saved["status"] == "passed" and saved["overall_passed"] is True
+
+
+def test_one_bad_probability_sum_fails_the_whole_report(tmp_path):
+    clean_collection(tmp_path)
+    rows = [(s, p, l, probs, sel) for (s, p, l), (probs, sel) in sorted(grid().items())]
+    rows[0] = ("s0", 0, 0, [0.0] * 8, TOP4)
+    write(tmp_path / "full" / "a.parquet", rows)
+    report = validator_for(tmp_path).validate_all()
+    assert report.data_quality.invalid_prob_sums == 1
+    assert report.status == "failed" and not report.overall_passed
+
+
+def _missing_ordering(tmp_path):
+    (tmp_path / "determinism" / "run_4_a.parquet").unlink()
+
+
+def _repeat_differs(tmp_path):
+    nudged = grid()
+    nudged[("s0", 2, 2)] = ([CLEAR[0] - 1e-6, CLEAR[1] + 1e-6] + CLEAR[2:], TOP4)
+    write_grid(tmp_path / "determinism" / "repeat_run_0_a.parquet", nudged)
+
+
+def _missing_rows(tmp_path):
+    fewer = grid()
+    del fewer[("s0", 1, 1)]
+    write_grid(tmp_path / "determinism" / "run_2_a.parquet", fewer)
+
+
+def _bad_sum(tmp_path):
+    rows = [(s, p, l, probs, sel) for (s, p, l), (probs, sel) in sorted(grid().items())]
+    rows[5] = ("s0", 1, 1, [p / 2 for p in CLEAR], TOP4)
+    write(tmp_path / "determinism" / "run_3_a.parquet", rows)
+
+
+@pytest.mark.parametrize("break_it", [_missing_ordering, _repeat_differs, _missing_rows, _bad_sum],
+                         ids=["missing ordering", "repeat differs", "missing rows", "bad sum"])
+def test_any_failed_check_fails_the_report(tmp_path, break_it):
+    clean_collection(tmp_path)
+    break_it(tmp_path)
+    report = validator_for(tmp_path).validate_all()
+    assert report.status == "failed" and not report.overall_passed
+
+
+@pytest.mark.parametrize("overrides", [{"window": None}, {"repeat_sets": None}, {"datasets": None}],
+                         ids=["no window", "no repeat", "no dataset list"])
+def test_any_skipped_check_makes_the_report_incomplete(tmp_path, overrides):
+    clean_collection(tmp_path)
+    if "repeat_sets" in overrides:
+        (tmp_path / "determinism" / "repeat_run_0_a.parquet").unlink()
+    report = validator_for(tmp_path, **overrides).validate_all()
+    assert report.status == "incomplete" and not report.overall_passed
