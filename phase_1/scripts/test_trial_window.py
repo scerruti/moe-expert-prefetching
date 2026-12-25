@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from determinism_validation import compute_window
+from determinism_validation import DeterminismValidator, compute_window
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -31,6 +31,24 @@ def test_the_sample_matches_the_independent_reference():
     assert record["root_changes"] == 339
     assert record["largest_root_gap"] == pytest.approx(0.00027835, abs=5e-9)
     assert record["window"] == pytest.approx(3 * record["largest_root_gap"])
+
+
+def test_the_samples_breakdowns_match_the_independent_reference():
+    """(changed, root changes) per group, as reference_root_changes.py prints them. Counts only:
+    the sample keeps just the rows where some ordering changed, so its shares aren't the model's."""
+    result = DeterminismValidator(SAMPLE).check_near_tie()
+
+    def counts(records, key):
+        return {r[key]: (r["changed_decisions"], r["root_changes"]) for r in records}
+
+    assert counts(result.by_dataset, "dataset") == {"gsm8k": (2108, 215), "mbpp": (463, 124)}
+    assert counts(result.by_position, "position_bucket") == {
+        "0": (186, 108), "1-4": (54, 19), "5-16": (563, 114), "17-64": (1570, 98), "65+": (198, 0)}
+    assert list(counts(result.by_layer, "layer_index").items()) == list(enumerate([
+        (23, 23), (44, 38), (55, 42), (37, 15), (69, 33), (58, 15), (37, 2), (46, 14),
+        (92, 30), (89, 29), (67, 13), (81, 14), (86, 16), (56, 2), (93, 7), (82, 1),
+        (107, 2), (131, 4), (175, 5), (170, 9), (236, 10), (238, 5), (283, 5), (216, 5)]))
+    assert result.root_gaps["exact_ties"] == 286
 
 
 def test_the_committed_window_record_matches_the_documented_figures():

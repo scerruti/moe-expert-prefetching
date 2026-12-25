@@ -563,3 +563,113 @@ def test_any_skipped_check_makes_the_report_incomplete(tmp_path, overrides):
         (tmp_path / "determinism" / "repeat_run_0_a.parquet").unlink()
     report = validator_for(tmp_path, **overrides).validate_all()
     assert report.status == "incomplete" and not report.overall_passed
+
+
+# ---------- breakdowns by dataset, position and layer (#142) ----------
+
+COUNTS = ("compared_decisions", "changed_decisions", "root_changes", "knock_ons")
+
+
+def two_datasets(tmp_path):
+    """Dataset a: 9 tokens at both ends of every position bucket and past 10,000 (where
+    batch_variance.py's last bucket ends), 3 orderings. Dataset b: 2 tokens, 2 orderings.
+    3 layers each. What changed against ordering 0, as (position, layer):
+      a, ordering 1: roots (0, 1) and (4, 0); (16, 1) and (65, 1) are knock-ons of (4, 0)
+      a, ordering 2: roots (5, 1) and (17, 0); (10001, 1) is a knock-on of (17, 0)
+      b, ordering 1: root (1, 1)
+    """
+    collection = {"a": ((0, 1, 4, 5, 16, 17, 64, 65, 10_001),
+                        [{}, {(0, 1): NEAR_TIE, (4, 0): TIE, (16, 1): CLEAR, (65, 1): CLEAR},
+                         {(5, 1): TIE, (17, 0): NEAR_TIE, (10_001, 1): CLEAR}]),
+                  "b": ((0, 1), [{}, {(1, 1): NEAR_TIE}])}
+    for dataset, (positions, orderings) in collection.items():
+        for i, changed in enumerate(orderings):
+            write_grid(tmp_path / f"run_{i}_{dataset}.parquet",
+                       {("s0", p, l): (changed[p, l], SWAPPED) if (p, l) in changed else (CLEAR, TOP4)
+                        for p in positions for l in range(3)})
+
+
+def report_and_saved_near_tie(tmp_path, window=WINDOW):
+    """The report, and near_tie from its saved JSON (NaN isn't valid JSON, so it fails)."""
+    validator = DeterminismValidator(tmp_path, window=window)
+    report = validator.validate_all()
+    validator.save_report(report, tmp_path / "report.json")
+    return report, json.loads((tmp_path / "report.json").read_text(), parse_constant=pytest.fail)["near_tie"]
+
+
+def table(records, key):
+    return [(r[key], *(r[c] for c in COUNTS)) for r in records]
+
+
+def shares(record):
+    return [record[f"{c}_share"] for c in COUNTS[1:]]
+
+
+def test_the_saved_breakdowns_match_counts_worked_out_by_hand(tmp_path):
+    """Compared: a has 9 tokens x 3 layers x 2 comparisons = 54, b has 2 x 3 x 1 = 6."""
+    two_datasets(tmp_path)
+    _, saved = report_and_saved_near_tie(tmp_path)
+    assert [saved[c] for c in COUNTS] == [60, 8, 5, 3]
+    assert table(saved["by_dataset"], "dataset") == [("a", 54, 7, 4, 3), ("b", 6, 1, 1, 0)]
+    # Each of a's tokens is compared 3 x 2 = 6 times and each of b's 3 x 1 = 3 times
+    assert table(saved["by_position"], "position_bucket") == [
+        ("0", 9, 1, 1, 0), ("1-4", 15, 2, 2, 0), ("5-16", 12, 2, 1, 1), ("17-64", 12, 1, 1, 0), ("65+", 12, 2, 0, 2)]
+    # A layer where nothing changed is still listed
+    assert table(saved["by_layer"], "layer_index") == [(0, 20, 2, 2, 0), (1, 20, 6, 3, 3), (2, 20, 0, 0, 0)]
+    # Shares are of the decisions compared in the same group, not of all 60
+    assert shares(saved["by_dataset"][0]) == [7 / 54, 4 / 54, 3 / 54]
+    assert shares(saved["by_layer"][2]) == [0, 0, 0]
+
+
+def test_the_root_gaps_count_exact_ties_and_give_gaps_that_occurred(tmp_path):
+    """10 root changes: 3 exact ties, then 0.0001 to 0.0007. The median is the 5th
+    smallest gap, p90 the 9th and p99 the 10th."""
+    pilot_with_roots(tmp_path, [0.0] * 3 + [n / 10_000 for n in range(1, 8)])
+    gaps = DeterminismValidator(tmp_path, window=WINDOW).check_near_tie().root_gaps
+    assert gaps == {"exact_ties": 3, "p50": pytest.approx(0.0002, abs=1e-6),
+                    "p90": pytest.approx(0.0006, abs=1e-6), "p99": pytest.approx(0.0007, abs=1e-6)}
+
+
+@pytest.mark.parametrize("window", [WINDOW, None], ids=["window", "no window"])
+def test_the_summary_gives_the_totals_first_then_the_breakdowns(tmp_path, window):
+    """The orderings are compared without a window record too, so the statistics are shown."""
+    two_datasets(tmp_path)
+    report, _ = report_and_saved_near_tie(tmp_path, window)
+    checks, statistics = report.summary.split("Where routing changed")
+    assert "Near-tie check" in checks and "INCOMPLETE" in checks
+    assert "2 of 5 are exact ties; p50 0.001000, p90 0.001000, p99 0.001000, largest 0.001000" in statistics
+    assert "NOT RELIABLE" not in statistics
+    rows = [line.split() for line in statistics.split("knock-ons\n")[1].splitlines()]
+    assert [" ".join(row[:-7]) for row in rows] == [
+        "all", "a", "b", "position 0", "position 1-4", "position 5-16", "position 17-64", "position 65+",
+        "layer 0", "layer 1", "layer 2"]
+    assert rows[0][-7:] == ["60", "8", "13.33%", "5", "8.33%", "3", "5.00%"]
+    assert rows[7][-7:] == ["12", "2", "16.67%", "0", "0.00%", "2", "16.67%"]
+
+
+def test_a_dataset_with_nothing_to_compare_is_listed_without_shares(tmp_path):
+    """A pass that fails partway can leave an ordering with no rows. Its dataset must not drop
+    out of the breakdown or read as 0% changed, and the report must still be saved."""
+    two_datasets(tmp_path)
+    write(tmp_path / "run_0_b.parquet", [])
+    report, saved = report_and_saved_near_tie(tmp_path)
+    assert saved["status"] == "failed" and "run_0_b.parquet has no rows" in saved["problems"]
+    assert table(saved["by_dataset"], "dataset") == [("a", 54, 7, 4, 3), ("b", 0, 0, 0, 0)]
+    assert shares(saved["by_dataset"][1]) == [None, None, None]
+    assert "NOT RELIABLE" in report.summary
+
+
+def test_with_nothing_compared_the_summary_has_no_breakdowns(tmp_path):
+    write_grid(tmp_path / "run_0_a.parquet", grid())
+    report, saved = report_and_saved_near_tie(tmp_path)
+    assert saved["status"] == "failed" and saved["by_layer"] == [] and saved["root_gaps"] == {}
+    assert "Where routing changed" not in report.summary
+
+
+def test_a_decision_that_fits_no_position_bucket_fails_the_check(tmp_path):
+    """A negative position is in the totals but in no bucket, so the breakdown can't add up."""
+    for i in range(2):
+        write_grid(tmp_path / f"run_{i}_a.parquet", {("s0", p, 0): (CLEAR, TOP4) for p in (-1, 0, 1)})
+    result = DeterminismValidator(tmp_path, window=WINDOW).check_near_tie()
+    assert result.status == "failed"
+    assert result.problems == ["1 compared decisions have no valid token position or layer"]
