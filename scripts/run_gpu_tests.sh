@@ -12,10 +12,12 @@ if [[ -n "$(git status --porcelain --untracked-files=all)" ]]; then
   exit 1
 fi
 mkdir -p reports
-rm -f reports/gpu-result.txt
+# A run that stops early must not leave an earlier run's results beside its own
+rm -f reports/tested-sha.txt reports/gpu-{environment,pip-check,device,result}.txt \
+  reports/gpu.log reports/gpu.xml reports/gpu-coverage.xml reports/.coverage-gpu
 printf '%s\n' "$actual_sha" > reports/tested-sha.txt
 python -m pip freeze > reports/gpu-environment.txt
-python -m pip check
-python -c 'import torch; assert torch.cuda.is_available(), "CUDA is required"; print(torch.cuda.get_device_name(0))' > reports/gpu-device.txt
+python -m pip check 2>&1 | tee reports/gpu-pip-check.txt
+python scripts/check_gpu.py 2>&1 | tee reports/gpu-device.txt
 python scripts/run_tests.py gpu 2>&1 | tee reports/gpu.log
 printf '%s\n' success > reports/gpu-result.txt

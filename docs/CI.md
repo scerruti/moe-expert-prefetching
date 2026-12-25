@@ -90,16 +90,31 @@ that legacy command still contains version expectations older than requirements.
 
 ## GPU evidence
 
-In an isolated Colab A100 environment, audit and install `requirements/gpu.lock`
-with hash checking, then use a clean checkout of the reviewed full commit SHA:
+The suite needs an 80 GB A100. The shared model stays loaded while five pipeline
+tests each load a copy of their own, which takes about 59 GB. A 40 GB A100 is enough
+for data collection, but not for this suite.
+
+On Colab, open [`GPU_Tests_Colab.ipynb`](../phase_1/notebooks/GPU_Tests_Colab.ipynb)
+in its own runtime, set the reviewed full commit SHA, and choose **Run all**. It
+checks the GPU, installs the hashed locks into a separate environment, runs the
+wrapper below on a clean checkout, and saves the evidence to Drive whether the tests
+pass or fail. It does not repeat the lock audit, which the security stage runs on the
+same commit. Do not use the collection notebook's runtime, because that notebook
+keeps its model on the GPU.
+
+Anywhere else, install `requirements/ci-tools.lock` and `requirements/gpu.lock` with
+hash checking into an isolated Python 3.13 environment, then use a clean checkout of
+the reviewed full commit SHA:
 
 ```bash
 bash scripts/run_gpu_tests.sh FULL_REVIEWED_COMMIT_SHA
 ```
 
 The wrapper refuses the wrong SHA or a modified checkout. It checks installed
-dependencies and CUDA, runs the whole GPU suite, and saves the device, environment,
-tested SHA, logs, JUnit, coverage and success result under `reports/`. Failed runs
+dependencies, then stops before loading a model if the GPU has less than 60 GB free,
+naming the GPU, its memory and what to do about it. Otherwise it runs the whole GPU
+suite and saves the device, environment, tested SHA, logs, JUnit, coverage and success
+result under `reports/`. Each run first removes the previous run's files. Failed runs
 do not leave a success-result file. Publish these files where reviewers can read
 them, then dispatch **Record reviewed GPU result** with the PR number, tested SHA,
 actual result and HTTPS evidence URL.
