@@ -20,7 +20,7 @@ import shutil
 import pytest
 import torch
 
-from full_pipeline import FullPipeline, run_full_pipeline, PipelineStats
+from full_pipeline import DATASETS, FullPipeline, run_full_pipeline, PipelineStats
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -260,7 +260,10 @@ def test_a_subset_collection_validates_as_passed(tmp_path):
     for dataset in ("gsm8k", "mbpp"):
         assert (tmp_path / "determinism" / f"repeat_run_0_{dataset}.parquet").is_file()
 
-    report = DeterminismValidator(tmp_path, window=window).validate_all()
+    # Name what ran, as the notebook does, so the collection check runs too (#60 review)
+    report = DeterminismValidator(tmp_path, window=window, datasets=DATASETS,
+                                  orderings=2, repeat_sets=DATASETS).validate_all()
+    assert report.collection.status == "passed", report.summary
     assert report.same_batch.status == "passed", report.summary
     assert report.same_batch.compared_rows > 0 and report.same_batch.differing_rows == 0
     assert report.near_tie.status == "ran", report.summary
