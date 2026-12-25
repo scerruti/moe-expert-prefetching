@@ -23,7 +23,7 @@ import pytest
 import torch
 import transformers
 
-from full_pipeline import RUN_SEEDS, DETERMINISM_SUBSET_SEED, DETERMINISM_SUBSET_SIZE, FullPipeline
+from full_pipeline import DATASETS, RUN_SEEDS, DETERMINISM_SUBSET_SEED, DETERMINISM_SUBSET_SIZE, FullPipeline
 from run_manifest import MANIFEST_NAME
 from test_collection_scope import CharTokenizer, recording_pipeline, synthetic_prompts
 from routing_test_helpers import make_capture, make_toy_qwen
@@ -188,7 +188,10 @@ def test_a_toy_collection_passes_the_same_batch_check(tmp_path):
     assert {p.name for p in determinism.glob("repeat_*.parquet")} == {
         "repeat_run_0_gsm8k.parquet", "repeat_run_0_mbpp.parquet"}
     window = {"model": pipeline.model_name, "window": 0.001}
-    report = DeterminismValidator(pipeline.output_dir, window=window).validate_all()
+    # Name what ran, as the notebook does, so every check runs and can pass (#60 review)
+    report = DeterminismValidator(pipeline.output_dir, window=window, datasets=DATASETS,
+                                  orderings=2, repeat_sets=DATASETS).validate_all()
+    assert report.collection.status == "passed", report.summary
     assert report.same_batch.status == "passed", report.summary
     assert report.same_batch.compared_rows > 0
     assert report.near_tie.status == "ran", report.summary

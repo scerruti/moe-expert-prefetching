@@ -479,7 +479,14 @@ class DeterminismValidator:
                 where = f"{path.parent.name}/{path.name}"
                 if not path.exists():
                     result.problems.append(f"{where} is missing")
-                elif pq.ParquetFile(path).metadata.num_rows == 0:
+                    continue
+                try:
+                    rows = pq.ParquetFile(path).metadata.num_rows
+                except (pa.ArrowInvalid, OSError) as e:
+                    # A cut-off file must fail the report, not crash before one is saved (#134)
+                    result.problems.append(f"{where} can't be read: {e}")
+                    continue
+                if rows == 0:
                     result.problems.append(f"{where} has no rows")
         result.status = "failed" if result.problems else "passed"
         log = logger.info if result.status == "passed" else logger.error

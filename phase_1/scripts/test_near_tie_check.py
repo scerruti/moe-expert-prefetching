@@ -235,6 +235,7 @@ def test_without_a_window_record_missing_rows_still_fail_the_check(tmp_path):
 
 def test_a_failed_check_without_a_window_record_still_writes_a_summary(tmp_path):
     write_grid(tmp_path / "run_0_gsm8k.parquet", grid())
+    write_manifest(tmp_path, {"status": "finished", "model": "toy-moe"})  # validate_all needs one (#134)
     report = DeterminismValidator(tmp_path).validate_all()
     assert report.near_tie.status == "failed" and "no window record" in report.summary
 
@@ -369,6 +370,21 @@ def test_a_missing_full_folder_fails_the_collection_check(tmp_path):
     assert result.status == "failed" and "full/ is missing" in result.problems
 
 
+def cut_off(path):
+    """Truncate a Parquet file to half its bytes, as a copy or write that stopped would."""
+    data = path.read_bytes()
+    path.write_bytes(data[:len(data) // 2])
+
+
+def test_a_cut_off_file_fails_the_collection_check(tmp_path):
+    """#60 review: a truncated file is reported, not a crash."""
+    full_collection(tmp_path)
+    cut_off(tmp_path / "full" / "b.parquet")
+    result = DeterminismValidator(tmp_path, datasets=["a", "b"], orderings=5).check_collection()
+    assert result.status == "failed"
+    assert any(p.startswith("full/b.parquet can't be read") for p in result.problems)
+
+
 def test_without_the_collection_plan_the_report_cannot_pass(tmp_path):
     full_collection(tmp_path)
     result = DeterminismValidator(tmp_path).check_collection()
@@ -460,7 +476,8 @@ def test_a_report_with_an_empty_ordering_is_still_saved(tmp_path):
     write_grid(tmp_path / "run_0_a.parquet", grid())
     write_grid(tmp_path / "run_1_a.parquet", grid())
     write(tmp_path / "run_2_a.parquet", [])
-    validator = DeterminismValidator(tmp_path, window={"window": 0.003})
+    write_manifest(tmp_path, {"status": "finished", "model": "toy-moe"})  # validate_all needs one (#134)
+    validator = DeterminismValidator(tmp_path, window={"model": "toy-moe", "window": 0.003})
     report = validator.validate_all()
     validator.save_report(report, tmp_path / "report.json")
     assert report.status == "failed"
@@ -472,6 +489,7 @@ def test_a_report_with_an_empty_ordering_is_still_saved(tmp_path):
 def test_the_report_lists_every_dataset_it_was_given(tmp_path):
     """#142: a two-dataset collection is not summarised as its first dataset."""
     full_collection(tmp_path, datasets=("a", "b"))
+    write_manifest(tmp_path, {"status": "finished", "model": "toy-moe"})  # validate_all needs one (#134)
     validator = DeterminismValidator(tmp_path, datasets=["a", "b"], orderings=5)
     report = validator.validate_all()
     assert report.datasets == ["a", "b"]
@@ -483,20 +501,22 @@ def test_the_report_lists_every_dataset_it_was_given(tmp_path):
 def test_the_report_does_not_guess_datasets_from_file_names(tmp_path):
     write_grid(tmp_path / "run_0_gsm8k.parquet", grid())
     write_grid(tmp_path / "run_1_gsm8k.parquet", grid())
+    write_manifest(tmp_path, {"status": "finished", "model": "toy-moe"})  # validate_all needs one (#134)
     report = DeterminismValidator(tmp_path).validate_all()
     assert report.datasets == [] and "Datasets: not given" in report.summary
 
 
 # ---------- the overall report status (#60 review, point 7) ----------
 
-WINDOW = {"window": 0.003}
+WINDOW = {"model": "toy-moe", "window": 0.003}
 
 
 def clean_collection(tmp_path):
     """A small collection where every check can pass: one dataset "a" with its
-    full pass, 5 orderings and a repeat of ordering 0."""
+    full pass, 5 orderings and a repeat of ordering 0, from a finished run."""
     full_collection(tmp_path, datasets=("a",), orderings=5)
     write_grid(tmp_path / "determinism" / "repeat_run_0_a.parquet", grid())
+    write_manifest(tmp_path, {"status": "finished", "model": "toy-moe"})  # validate_all needs one (#134)
 
 
 def validator_for(tmp_path, **overrides):
@@ -565,3 +585,16 @@ def test_any_skipped_check_makes_the_report_incomplete(tmp_path, overrides):
         (tmp_path / "determinism" / "repeat_run_0_a.parquet").unlink()
     report = validator_for(tmp_path, **overrides).validate_all()
     assert report.status == "incomplete" and not report.overall_passed
+
+
+def test_a_cut_off_file_fails_the_report_and_it_is_still_saved(tmp_path):
+    """#60 review: check_collection() crashed on a truncated file, so no report was saved."""
+    clean_collection(tmp_path)
+    cut_off(tmp_path / "determinism" / "run_3_a.parquet")
+    validator = validator_for(tmp_path)
+    report = validator.validate_all()
+    assert report.status == "failed" and not report.overall_passed
+    validator.save_report(report, tmp_path / "report.json")
+    saved = json.loads((tmp_path / "report.json").read_text())
+    assert saved["status"] == "failed"
+    assert any("determinism/run_3_a.parquet can't be read" in p for p in saved["collection"]["problems"])
