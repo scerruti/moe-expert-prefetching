@@ -9,7 +9,7 @@ import pytest
 import yaml
 
 from scripts import run_tests
-from scripts.audit_dependencies import audit_input, unexpected_vulnerabilities
+from scripts.audit_dependencies import audit_input, load_exceptions, unexpected_vulnerabilities
 
 pytestmark = pytest.mark.unit
 ROOT = Path(__file__).resolve().parents[2]
@@ -52,14 +52,27 @@ def test_runner_preserves_failure_and_accepts_real_report(tmp_path, monkeypatch)
 
 
 def test_audit_exception_never_covers_other_versions_packages_or_new_findings():
-    exception = {"package": "transformers", "version": "4.45.0",
-                 "advisories": {"KNOWN": {"aliases": ["ALIAS"]}}}
-    dependency = {"name": "transformers", "version": "4.45.0", "vulns": [{"id": "ALIAS"}]}
-    assert unexpected_vulnerabilities([dependency], exception) == ([], ["ALIAS"])
-    for change in ({"name": "other"}, {"version": "5.23.0"}, {"vulns": [{"id": "NEW"}]}):
-        unexpected, accepted = unexpected_vulnerabilities([{**dependency, **change}], exception)
+    exceptions = [
+        {"package": "transformers", "version": "4.45.0", "advisories": {"KNOWN": {"aliases": ["ALIAS"]}}},
+        {"package": "pillow", "version": "13.0.0", "advisories": {"IMAGE": {}}},
+    ]
+    transformers = {"name": "transformers", "version": "4.45.0", "vulns": [{"id": "ALIAS"}]}
+    pillow = {"name": "pillow", "version": "13.0.0", "vulns": [{"id": "IMAGE"}]}
+    assert unexpected_vulnerabilities([transformers, pillow], exceptions) == ([], ["ALIAS", "IMAGE"])
+    for change in ({"name": "other"}, {"name": "pillow"}, {"version": "5.23.0"}, {"version": "13.0.0"},
+                   {"vulns": [{"id": "NEW"}]}, {"vulns": [{"id": "IMAGE"}]}):
+        unexpected, accepted = unexpected_vulnerabilities([{**transformers, **change}], exceptions)
         assert unexpected
         assert not accepted
+
+
+def test_each_audit_exception_can_be_removed_without_the_others(tmp_path):
+    assert load_exceptions(tmp_path) == []
+    for package in ("transformers", "pillow"):
+        (tmp_path / f"audit-exception-{package}.json").write_text(json.dumps({"package": package}))
+    assert {entry["package"] for entry in load_exceptions(tmp_path)} == {"transformers", "pillow"}
+    (tmp_path / "audit-exception-transformers.json").unlink()
+    assert load_exceptions(tmp_path) == [{"package": "pillow"}]
 
 
 def test_audit_cpu_mapping_and_unpinned_failure(tmp_path):

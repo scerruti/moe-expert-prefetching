@@ -38,23 +38,28 @@ def audit_input(lock):
     return packages, aliases
 
 
-def unexpected_vulnerabilities(dependencies, exception):
+def load_exceptions(folder):
+    """One file per package, so removing an exception means deleting its file."""
+    return [json.loads(path.read_text()) for path in sorted(folder.glob("audit-exception*.json"))]
+
+
+def unexpected_vulnerabilities(dependencies, exceptions):
     unexpected = []
     accepted = []
     for dependency in dependencies:
         for finding in dependency.get("vulns", []):
             identities = {finding["id"], *finding.get("aliases", [])}
-            allowed = any(identities & {key, *entry.get("aliases", [])}
-                          for key, entry in exception["advisories"].items())
-            if (canonicalize_name(dependency["name"]) == exception["package"]
-                    and dependency["version"] == exception["version"] and allowed):
+            if any(canonicalize_name(dependency["name"]) == exception["package"]
+                   and dependency["version"] == exception["version"]
+                   and identities & {key, *entry.get("aliases", [])}
+                   for exception in exceptions for key, entry in exception["advisories"].items()):
                 accepted.append(finding["id"])
             else:
                 unexpected.append((dependency["name"], finding["id"]))
     return unexpected, sorted(set(accepted))
 
 
-def audit(lock, output, exception):
+def audit(lock, output, exceptions):
     packages, aliases = audit_input(lock)
     output.mkdir(parents=True, exist_ok=True)
     frozen = output / f"{lock.stem}.audit-requirements.txt"
@@ -92,9 +97,10 @@ def audit(lock, output, exception):
     if skipped or reported != set(packages.items()) or len(dependencies) != len(packages):
         print(f"{lock}: incomplete advisory coverage", file=sys.stderr)
         return 1
-    unexpected, accepted = unexpected_vulnerabilities(dependencies, exception)
+    unexpected, accepted = unexpected_vulnerabilities(dependencies, exceptions)
     (output / f"{lock.stem}.policy.json").write_text(json.dumps(
-        {"accepted": accepted, "unexpected": unexpected, "remove_in": exception["remove_in"]},
+        {"accepted": accepted, "unexpected": unexpected,
+         "remove_in": {entry["package"]: entry["remove_in"] for entry in exceptions}},
         indent=2,
     ) + "\n")
     if result.returncode not in (0, 1) or unexpected or (result.returncode and not accepted):
@@ -109,13 +115,10 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("reports/audit"))
     args = parser.parse_args()
     failed = False
-    policy = Path(__file__).resolve().parents[1] / "requirements/audit-exception.json"
-    exception = json.loads(policy.read_text()) if policy.exists() else {
-        "package": "", "version": "", "advisories": {}, "remove_in": "",
-    }
+    exceptions = load_exceptions(Path(__file__).resolve().parents[1] / "requirements")
     for lock in args.locks:
         try:
-            failed |= audit(lock, args.output, exception) != 0
+            failed |= audit(lock, args.output, exceptions) != 0
         except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as exc:
             print(f"Audit failed for {lock}: {exc}", file=sys.stderr)
             failed = True

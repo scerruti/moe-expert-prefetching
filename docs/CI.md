@@ -42,16 +42,25 @@ The audit checks every locked package and rejects missing advisory coverage.
 CPU torch and torchvision build suffixes map explicitly to their public versions
 for advisory lookup; installation still requires the original wheel hashes.
 
-### Temporary transformers exception
+### Temporary audit exceptions
 
 `requirements/audit-exception.json` records the exact advisories accepted for
-**transformers 4.45.0 only**, reviewed on December 12, 2026. Each entry includes
-its identifiers, severity and source. The current audit returns 43 records covering
-26 unique advisory identifiers, including high-severity code-execution findings.
+**transformers 4.45.0 only**, reviewed on December 12, 2026, with one added on
+December 24. Each entry includes its identifiers, severity and source. The current
+audit returns 44 records covering 27 unique advisory identifiers, including
+high-severity code-execution findings. The one added, CVE-2026-145808, is in the
+`transformers serve` command, which nothing here runs.
 The exception does not cover other packages, new advisories, or other versions.
 The raw audit findings and the exception matches remain in the uploaded reports.
 [#124](https://github.com/scerruti/moe-expert-prefetching/issues/124) removes this
 exception as part of the separately validated upgrade.
+
+`requirements/audit-exception-pillow.json` accepts CVE-2026-137940 for **Pillow
+13.0.0 only**, reviewed on December 24, 2026. A crafted TIFF can crash a program
+that divides images with `ImageMath`. No fixed release exists yet: 13.0.0 is the
+newest. Pillow is only here because torchvision needs it, and neither torchvision
+nor this repository uses `ImageMath`. When a fixed release is out, move the locks
+to it and delete the file.
 
 Bandit scans production Python at medium severity and confidence or higher.
 A second Bandit pass runs only `B110` (`try/except/pass`) with no severity
