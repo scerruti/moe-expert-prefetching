@@ -94,17 +94,12 @@ The suite needs an 80 GB A100. The shared model stays loaded while five pipeline
 tests each load a copy of their own, which takes about 59 GB. A 40 GB A100 is enough
 for data collection, but not for this suite.
 
-On Colab, open [`GPU_Tests_Colab.ipynb`](../phase_1/notebooks/GPU_Tests_Colab.ipynb)
-in its own runtime, set the reviewed full commit SHA, and choose **Run all**. It
-checks the GPU, installs the hashed locks into a separate environment, runs the
-wrapper below on a clean checkout, and saves the evidence to Drive whether the tests
-pass or fail. It does not repeat the lock audit, which the security stage runs on the
-same commit. Do not use the collection notebook's runtime, because that notebook
-keeps its model on the GPU.
+Do not use the collection notebook's runtime, because that notebook keeps its model on
+the GPU.
 
-Anywhere else, install `requirements/ci-tools.lock` and `requirements/gpu.lock` with
-hash checking into an isolated Python 3.13 environment, then use a clean checkout of
-the reviewed full commit SHA:
+Install `requirements/ci-tools.lock` and `requirements/gpu.lock` with hash checking
+into an isolated Python 3.13 environment, then use a clean checkout of the reviewed
+full commit SHA:
 
 ```bash
 bash scripts/run_gpu_tests.sh FULL_REVIEWED_COMMIT_SHA
