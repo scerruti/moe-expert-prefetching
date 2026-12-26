@@ -11,6 +11,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
+from run_manifest import write_manifest
 from determinism_validation import (
     DeterminismValidator,
     InsufficientPilotError,
@@ -157,7 +158,7 @@ def test_the_window_is_the_margin_times_the_largest_root_gap(tmp_path):
     gaps = [0.0001 * (i % 7) for i in range(99)] + [0.0004]
     pilot_with_roots(tmp_path / "pilot", gaps)
 
-    record = compute_window(tmp_path / "pilot", target_rate=0.01, margin=3.0)
+    record = compute_window(tmp_path / "pilot", target_rate=0.01, margin=3.0, model="toy-moe")
 
     assert record["root_changes"] == 100
     assert record["largest_root_gap"] == pytest.approx(0.0006, abs=1e-6)
@@ -170,7 +171,7 @@ def test_the_window_is_the_margin_times_the_largest_root_gap(tmp_path):
 def test_a_pilot_with_too_few_root_changes_is_refused(tmp_path):
     pilot_with_roots(tmp_path / "pilot", [0.0001] * 98)
     with pytest.raises(InsufficientPilotError, match="98 root changes; at least 99"):
-        compute_window(tmp_path / "pilot", target_rate=0.01, margin=3.0)
+        compute_window(tmp_path / "pilot", target_rate=0.01, margin=3.0, model="toy-moe")
 
 
 def test_orderings_are_compared_with_ordering_0_only(tmp_path):
@@ -234,6 +235,7 @@ def test_without_a_window_record_missing_rows_still_fail_the_check(tmp_path):
 
 def test_a_failed_check_without_a_window_record_still_writes_a_summary(tmp_path):
     write_grid(tmp_path / "run_0_gsm8k.parquet", grid())
+    write_manifest(tmp_path, {"status": "finished", "model": "toy-moe"})  # validate_all needs one (#134)
     report = DeterminismValidator(tmp_path).validate_all()
     assert report.near_tie.status == "failed" and "no window record" in report.summary
 
@@ -314,7 +316,8 @@ def test_an_empty_repeat_fails_the_same_batch_check(tmp_path):
 def test_a_check_that_did_not_run_keeps_the_report_from_passing(tmp_path):
     write_grid(tmp_path / "run_0_gsm8k.parquet", grid())
     write_grid(tmp_path / "run_1_gsm8k.parquet", grid())
-    report = DeterminismValidator(tmp_path, window={"window": 0.003}).validate_all()
+    write_manifest(tmp_path, {"status": "finished", "model": "toy-moe"})  # validate_all needs one (#134)
+    report = DeterminismValidator(tmp_path, window={"model": "toy-moe", "window": 0.003}).validate_all()
     assert report.status == "incomplete" and not report.overall_passed
     assert "same-batch" in report.summary.lower() and "not run" in report.summary.lower()
 
@@ -365,6 +368,21 @@ def test_a_missing_full_folder_fails_the_collection_check(tmp_path):
     (tmp_path / "full").rmdir()
     result = DeterminismValidator(tmp_path, datasets=["a", "b"], orderings=5).check_collection()
     assert result.status == "failed" and "full/ is missing" in result.problems
+
+
+def cut_off(path):
+    """Truncate a Parquet file to half its bytes, as a copy or write that stopped would."""
+    data = path.read_bytes()
+    path.write_bytes(data[:len(data) // 2])
+
+
+def test_a_cut_off_file_fails_the_collection_check(tmp_path):
+    """#60 review: a truncated file is reported, not a crash."""
+    full_collection(tmp_path)
+    cut_off(tmp_path / "full" / "b.parquet")
+    result = DeterminismValidator(tmp_path, datasets=["a", "b"], orderings=5).check_collection()
+    assert result.status == "failed"
+    assert any(p.startswith("full/b.parquet can't be read") for p in result.problems)
 
 
 def test_without_the_collection_plan_the_report_cannot_pass(tmp_path):
@@ -458,7 +476,8 @@ def test_a_report_with_an_empty_ordering_is_still_saved(tmp_path):
     write_grid(tmp_path / "run_0_a.parquet", grid())
     write_grid(tmp_path / "run_1_a.parquet", grid())
     write(tmp_path / "run_2_a.parquet", [])
-    validator = DeterminismValidator(tmp_path, window={"window": 0.003})
+    write_manifest(tmp_path, {"status": "finished", "model": "toy-moe"})  # validate_all needs one (#134)
+    validator = DeterminismValidator(tmp_path, window={"model": "toy-moe", "window": 0.003})
     report = validator.validate_all()
     validator.save_report(report, tmp_path / "report.json")
     assert report.status == "failed"
@@ -470,6 +489,7 @@ def test_a_report_with_an_empty_ordering_is_still_saved(tmp_path):
 def test_the_report_lists_every_dataset_it_was_given(tmp_path):
     """#142: a two-dataset collection is not summarised as its first dataset."""
     full_collection(tmp_path, datasets=("a", "b"))
+    write_manifest(tmp_path, {"status": "finished", "model": "toy-moe"})  # validate_all needs one (#134)
     validator = DeterminismValidator(tmp_path, datasets=["a", "b"], orderings=5)
     report = validator.validate_all()
     assert report.datasets == ["a", "b"]
@@ -481,20 +501,22 @@ def test_the_report_lists_every_dataset_it_was_given(tmp_path):
 def test_the_report_does_not_guess_datasets_from_file_names(tmp_path):
     write_grid(tmp_path / "run_0_gsm8k.parquet", grid())
     write_grid(tmp_path / "run_1_gsm8k.parquet", grid())
+    write_manifest(tmp_path, {"status": "finished", "model": "toy-moe"})  # validate_all needs one (#134)
     report = DeterminismValidator(tmp_path).validate_all()
     assert report.datasets == [] and "Datasets: not given" in report.summary
 
 
 # ---------- the overall report status (#60 review, point 7) ----------
 
-WINDOW = {"window": 0.003}
+WINDOW = {"model": "toy-moe", "window": 0.003}
 
 
 def clean_collection(tmp_path):
     """A small collection where every check can pass: one dataset "a" with its
-    full pass, 5 orderings and a repeat of ordering 0."""
+    full pass, 5 orderings and a repeat of ordering 0, from a finished run."""
     full_collection(tmp_path, datasets=("a",), orderings=5)
     write_grid(tmp_path / "determinism" / "repeat_run_0_a.parquet", grid())
+    write_manifest(tmp_path, {"status": "finished", "model": "toy-moe"})  # validate_all needs one (#134)
 
 
 def validator_for(tmp_path, **overrides):
@@ -563,3 +585,16 @@ def test_any_skipped_check_makes_the_report_incomplete(tmp_path, overrides):
         (tmp_path / "determinism" / "repeat_run_0_a.parquet").unlink()
     report = validator_for(tmp_path, **overrides).validate_all()
     assert report.status == "incomplete" and not report.overall_passed
+
+
+def test_a_cut_off_file_fails_the_report_and_it_is_still_saved(tmp_path):
+    """#60 review: check_collection() crashed on a truncated file, so no report was saved."""
+    clean_collection(tmp_path)
+    cut_off(tmp_path / "determinism" / "run_3_a.parquet")
+    validator = validator_for(tmp_path)
+    report = validator.validate_all()
+    assert report.status == "failed" and not report.overall_passed
+    validator.save_report(report, tmp_path / "report.json")
+    saved = json.loads((tmp_path / "report.json").read_text())
+    assert saved["status"] == "failed"
+    assert any("determinism/run_3_a.parquet can't be read" in p for p in saved["collection"]["problems"])
