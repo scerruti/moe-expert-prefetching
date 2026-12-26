@@ -8,6 +8,8 @@ import sys
 
 import pytest
 
+import dependency_versions
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -95,4 +97,106 @@ def test_invalid_requirements_fail_before_collection(tmp_path, requirements):
     assert result.returncode == pytest.ExitCode.USAGE_ERROR, (
         result.stdout + result.stderr
     )
+    assert not marker.exists()
+
+
+# Requirement forms (#137). Markers compare against Python 3 so the expected
+# result is the same on every supported interpreter.
+APPLIES = 'python_version >= "3"'
+DOES_NOT_APPLY = 'python_version < "3"'
+
+
+def read_pins(tmp_path, monkeypatch, text):
+    path = tmp_path / "requirements.txt"
+    path.write_text(text)
+    monkeypatch.setattr(dependency_versions, "REQUIREMENTS_PATH", path)
+    return dependency_versions.pinned_requirements()
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("# note\n\nalpha==1.0  # why\nbeta>=2.0\ngamma\n", {"alpha": "1.0"}),
+        ("alpha[gpu,dev]==1.0\n", {"alpha": "1.0"}),
+        (f"alpha==1.0 ; {APPLIES}\n", {"alpha": "1.0"}),
+        (f"alpha[gpu]==1.0 ; {APPLIES}\n", {"alpha": "1.0"}),
+        (f"alpha==1.0\nbeta==2.0 ; {DOES_NOT_APPLY}\n", {"alpha": "1.0"}),
+        (
+            f"alpha==1.0 ; {DOES_NOT_APPLY}\nalpha==2.0 ; {APPLIES}\n",
+            {"alpha": "2.0"},
+        ),
+    ],
+    ids=[
+        "plain",
+        "extras",
+        "matching-marker",
+        "extras-and-matching-marker",
+        "non-matching-marker",
+        "one-pin-per-environment",
+    ],
+)
+def test_applicable_exact_pins_are_read(tmp_path, monkeypatch, text, expected):
+    assert read_pins(tmp_path, monkeypatch, text) == expected
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "beta===1.0",
+        "beta==1.*",
+        "beta==1.0,>=0.9",
+        "beta==1.0+cpu",
+        "beta @ https://example.com/beta-1.0-py3-none-any.whl",
+        "-r more-requirements.txt",
+        "beta==1.0 --hash=sha256:abc",
+        "beta=1.0",
+        # Rejected on every machine, not only where the marker applies
+        f"beta==1.* ; {DOES_NOT_APPLY}",
+    ],
+)
+def test_unsupported_requirement_is_rejected_by_line(tmp_path, monkeypatch, line):
+    with pytest.raises(ValueError) as error:
+        read_pins(tmp_path, monkeypatch, f"alpha==1.0\n{line}\n")
+    assert "line 2" in str(error.value)
+    assert line in str(error.value)
+
+
+def test_same_package_spelled_two_ways_is_a_duplicate(tmp_path, monkeypatch):
+    with pytest.raises(ValueError, match="line 2"):
+        read_pins(tmp_path, monkeypatch, "moe-pin.probe==1.0\nMoe_Pin_Probe==2.0\n")
+
+
+def test_no_applicable_pin_is_not_a_pass(tmp_path, monkeypatch):
+    with pytest.raises(ValueError, match="no exact pins"):
+        read_pins(tmp_path, monkeypatch, f"alpha==1.0 ; {DOES_NOT_APPLY}\n")
+
+
+@pytest.mark.parametrize(
+    "installed, found", [(None, "not installed"), ("2.0", "found 2.0")]
+)
+def test_applicable_pin_with_extras_and_marker_stops_before_collection(
+    tmp_path, installed, found
+):
+    requirement = f"moe-pin-probe[gpu]==1.0 ; {APPLIES}\n"
+    result, marker = run_probe(tmp_path, requirement, installed)
+    output = result.stdout + result.stderr
+    assert result.returncode == pytest.ExitCode.USAGE_ERROR, output
+    assert f"moe-pin-probe==1.0: {found}" in output
+    assert not marker.exists()
+
+
+def test_missing_package_for_another_environment_does_not_stop_pytest(tmp_path):
+    requirements = f"moe-pin-probe==1.0\nmoe-absent-probe==9.9 ; {DOES_NOT_APPLY}\n"
+    result, marker = run_probe(tmp_path, requirements, "1.0")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert marker.read_text() == "collected"
+
+
+def test_unsupported_requirement_stops_before_collection(tmp_path):
+    requirements = "moe-pin-probe==1.0\n-r more-requirements.txt\n"
+    result, marker = run_probe(tmp_path, requirements, "1.0")
+    output = result.stdout + result.stderr
+    assert result.returncode == pytest.ExitCode.USAGE_ERROR, output
+    assert "line 2" in output
+    assert "-r more-requirements.txt" in output
     assert not marker.exists()
