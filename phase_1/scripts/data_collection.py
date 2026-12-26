@@ -42,8 +42,8 @@ def load_datasets(
     Load GSM8K and MBPP via the existing loaders.
 
     Args:
-        num_examples: Limit per dataset (None = full train split for GSM8K,
-            all splits for MBPP)
+        num_examples: Limit per dataset (None = full train split for GSM8K;
+            train, validation and test for MBPP)
 
     Returns:
         Dict mapping dataset name -> list of examples
@@ -136,6 +136,7 @@ def run_collection(
 
 
 def main():
+    """Run the loop skeleton from the command line. It records no routing; full_pipeline.py does."""
     parser = argparse.ArgumentParser(description="Phase 1 data collection skeleton")
     parser.add_argument(
         "--num-examples",

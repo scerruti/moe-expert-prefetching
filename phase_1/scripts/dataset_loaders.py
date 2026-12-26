@@ -38,11 +38,12 @@ class MBPPLoader:
         Load MBPP dataset.
 
         Args:
-            split: "train", "validation", or "test"
+            split: "train", "validation", "test" or "prompt"
             num_examples: Limit number of examples (None = load all)
 
         Returns:
-            List of examples, each with: task_id, text, code, test_list
+            List of examples, each with: task_id, prompt, reference_code,
+            test_cases, source
         """
         logger.info(f"Loading MBPP {split} split...")
 
@@ -152,7 +153,8 @@ class GSM8KLoader:
             group_file: Path to group assignment JSON file
 
         Returns:
-            List of examples, each with: question, answer, reasoning
+            List of examples, each with: example_id (index within the split),
+            question, reference_answer, reasoning_steps, source
         """
         logger.info(f"Loading GSM8K {split} split...")
 

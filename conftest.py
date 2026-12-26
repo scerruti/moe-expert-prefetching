@@ -15,6 +15,7 @@ from dependency_versions import version_mismatches  # noqa: E402
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_sessionstart(session):
+    """Compare the installed packages with requirements.txt before any test is collected; exit with code 4 on a mismatch."""
     try:
         mismatches = version_mismatches()
     except (OSError, ValueError) as error:
