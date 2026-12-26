@@ -37,6 +37,10 @@ logger = logging.getLogger(__name__)
 GSM8K_SPLITS = ("train", "test")
 MBPP_SPLITS = ("train", "test", "validation", "prompt")
 
+# The datasets collected, in order. The validator is told these rather than
+# knowing them itself (#60 review, point 3).
+DATASETS = ("gsm8k", "mbpp")
+
 # Determinism check (#109): a stratified sample of each dataset, run in
 # num_runs randomized orderings. Phase 2's determinism verification (#29)
 # compares these.
@@ -508,7 +512,7 @@ class FullPipeline:
     def _collect(self) -> None:
         """Load the model and datasets, then run the full passes and the determinism orderings."""
         self.load_model()
-        datasets = dict(zip(("gsm8k", "mbpp"), self.load_datasets()))
+        datasets = dict(zip(DATASETS, self.load_datasets()))
 
         for dataset_name, prompts in datasets.items():
             if self._run_pass(
