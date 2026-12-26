@@ -142,7 +142,13 @@ class FullPipeline:
             batch_size: Prompts per forward pass. 32 fits the A100 in fp16 even for
                 the 32 longest prompts (30.4 GB peak) and is about 3x faster than 8,
                 because the forward pass cost is mostly per batch (#106)
+
+        Raises:
+            ValueError: If num_runs is larger than the number of seeds in RUN_SEEDS
         """
+        if num_runs > len(RUN_SEEDS):
+            raise ValueError(f"num_runs is {num_runs}, but RUN_SEEDS has {len(RUN_SEEDS)} seeds, one per ordering")
+
         self.model_name = model_name
         self.num_runs = num_runs
         self.subset_size = subset_size
