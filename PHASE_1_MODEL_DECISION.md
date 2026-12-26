@@ -85,9 +85,11 @@ Stephen Cerruti (with team validation via Phase 1 collection success)
 - each model's routing semantics, such as how it normalises the top-k probabilities;
 - a memory check for each model added.
 
-Tokenization and storage are model-agnostic. The work is planned in the Phase 2 reorganisation (#112).
+Tokenization and storage are model-agnostic.
 
-**Follow-up:** update `SYSTEM_DESIGN.md` to match (#110).
+The [system design](SYSTEM_DESIGN.md#4-model-and-infrastructure) reflects this decision.
+The [Phase 2 reorganisation](https://github.com/scerruti/moe-expert-prefetching/issues/112)
+separated work on other models from the Qwen-only domain comparison.
 
 ## See Also
 

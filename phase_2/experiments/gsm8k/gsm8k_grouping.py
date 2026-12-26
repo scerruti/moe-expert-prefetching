@@ -18,8 +18,8 @@ from pathlib import Path
 import logging
 import numpy as np
 
-# Add parent directory to path
-sys.path.insert(0, str(Path(__file__).parent))
+# Reuse the collection loader when running this experiment as a script.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "phase_1" / "scripts"))
 from dataset_loaders import GSM8KLoader
 
 try:
