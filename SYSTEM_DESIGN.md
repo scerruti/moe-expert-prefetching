@@ -75,7 +75,7 @@ Within a file, (`sequence_id`, `token_position`, `layer_index`) identifies a row
 
 #### Validation
 
-`FullPipeline` checks pass counts and file integrity. Its `validation_passed` flag alone cannot establish determinism. The [determinism decision](https://github.com/scerruti/moe-expert-prefetching/blob/413084d63d96558981a9b1a840213ec743ffe71e/phase_1/docs/determinism_check.md) specifies two further checks for the official run.
+`FullPipeline` checks pass counts and file integrity. Its `validation_passed` flag alone cannot establish determinism. The [determinism decision](phase_1/docs/determinism_check.md) specifies two further checks for the official run.
 
 1. **Same batch.** Repeat ordering 0 exactly and require bitwise agreement.
 2. **Different batches.** Compare ordering 0 with each of the other four orderings using the sets in `selected_experts`. Sorting stored probabilities again could break ties differently.
@@ -84,7 +84,7 @@ A *root change* is a change in the selected set with no change at a lower layer 
 
 A separate pilot with matching settings sets the near-tie window at three times the largest gap among at least 99 root changes. A root change outside that window triggers a warning. A small gap alone cannot establish what caused a change. A missing repeat or window leaves validation incomplete.
 
-[PR #60](https://github.com/scerruti/moe-expert-prefetching/pull/60) covers the validator and [#134](https://github.com/scerruti/moe-expert-prefetching/issues/134) tracks the repeat, window and run manifest. The [official collection](https://github.com/scerruti/moe-expert-prefetching/issues/135) requires a new pilot after the [Transformers upgrade](https://github.com/scerruti/moe-expert-prefetching/issues/124).
+[determinism_validation.py](phase_1/scripts/determinism_validation.py) implements these checks. [#134](https://github.com/scerruti/moe-expert-prefetching/issues/134) connects them to the collection by adding the repeat, passing the window explicitly and writing a run manifest. The [official collection](https://github.com/scerruti/moe-expert-prefetching/issues/135) requires a new pilot after the [Transformers upgrade](https://github.com/scerruti/moe-expert-prefetching/issues/124).
 
 ### Phase 2. Compare routing across domains
 
@@ -122,14 +122,16 @@ Report mean **Recall@(4+m)** against bytes transferred for each horizon. At the 
 
 A correct prediction can still arrive late. Report the **cache hit rate** (the fraction of required routed experts resident when needed) and **stall reduction** relative to the on-demand baseline.
 
-$$\text{Stall reduction} = \frac{\text{Stall}_{\text{baseline}} - \text{Stall}_{\text{prefetch}}}{\text{Stall}_{\text{baseline}}} \times 100\%$$
+```math
+\text{Stall reduction} = \frac{\text{Stall}_{\text{baseline}} - \text{Stall}_{\text{prefetch}}}{\text{Stall}_{\text{baseline}}} \times 100\%
+```
 
 ## 4. Model and infrastructure
 
 | Phase 1 setting | Value |
 | --- | --- |
 | Checkpoint | `Qwen/Qwen1.5-MoE-A2.7B-Chat` in [model_loader.py](phase_1/scripts/model_loader.py) |
-| Runtime | Colab A100 (40 GB), unquantized fp16, default batch size 32 |
+| Runtime | Colab A100 (40 or 80 GB), unquantized fp16, default batch size 32 |
 | Router | `layer.mlp.gate` on all 24 decoder layers, top-4 of 60 routed experts plus one separately gated shared expert |
 | Software | PyTorch, Transformers, Accelerate and PyArrow. See [requirements.txt](requirements.txt) for the current pins. |
 
@@ -170,5 +172,5 @@ Further work could extend the study to other datasets and compare the simulation
 
 - [Phase 1 model decision and amendments](PHASE_1_MODEL_DECISION.md)
 - [Collection scripts and tests](phase_1/scripts/README.md)
-- [Determinism check and pilot procedure (PR #128)](https://github.com/scerruti/moe-expert-prefetching/pull/128)
+- [Determinism check and pilot procedure](phase_1/docs/determinism_check.md)
 - [Phase 2 analysis plan](https://github.com/scerruti/moe-expert-prefetching/issues/112)
