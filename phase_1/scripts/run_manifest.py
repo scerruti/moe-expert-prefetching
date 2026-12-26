@@ -78,11 +78,16 @@ def write_manifest(folder: Path, manifest: Dict[str, Any]) -> Path:
 
 
 def read_manifest(folder: Path) -> Optional[Dict[str, Any]]:
-    """The folder's manifest, or None if it has none."""
+    """The folder's manifest, or None if it has none. Refuses one that can't be read."""
     path = Path(folder) / MANIFEST_NAME
     if not path.is_file():
         return None
-    return json.loads(path.read_text())
+    try:
+        return json.loads(path.read_text())
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        # A cut-off manifest must name the file, not surface as a JSON parse error (#160 review)
+        raise ManifestError(f"{path} can't be read, so the run's status and model are unknown "
+                            f"(cut off or damaged?): {error}") from error
 
 
 def require_finished_manifest(folder: Path) -> Dict[str, Any]:

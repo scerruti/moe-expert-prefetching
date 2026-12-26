@@ -486,8 +486,10 @@ class FullPipeline:
             self._remove_hooks(quietly=True)  # never let a cleanup error hide the original one
             self._close_manifest("failed", error=f"{type(error).__name__}: {error}", quietly=True)
             raise
-        self._remove_hooks()
+        # Close the manifest first: if removing the hooks fails, the data is already
+        # complete, and the manifest mustn't be left saying "running" (#160 review)
         self._close_manifest("finished" if self.stats.validation_passed else "failed")
+        self._remove_hooks()
 
         logger.info("\n" + "=" * 60)
         logger.info("PIPELINE EXECUTION SUMMARY")

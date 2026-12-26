@@ -111,3 +111,24 @@ def test_compute_window_without_a_manifest_needs_the_model_named(tmp_path):
     with pytest.raises(ManifestError, match="name the model"):
         compute_window(folder)
     assert compute_window(folder, model=QWEN)["model"] == QWEN
+
+
+def test_a_cut_off_manifest_is_refused_by_name(tmp_path):
+    """Forced failure: a truncated manifest.json names the file, not a JSON parse error (#160 review)."""
+    folder = collection(tmp_path)
+    (folder / MANIFEST_NAME).write_text('{"status": "finished", "mod')
+    with pytest.raises(ManifestError, match=f"{MANIFEST_NAME} can't be read"):
+        DeterminismValidator(folder, window=QWEN_WINDOW).validate_all()
+
+
+def test_orderings_that_differ_from_the_manifest_fail_the_report(tmp_path):
+    """Forced failure: told 2 orderings, a 5-ordering collection would pass with 3 deleted (#160 review)."""
+    folder = collection(tmp_path, finished(num_orderings=5))
+    report = DeterminismValidator(folder, window=QWEN_WINDOW, datasets=["gsm8k", "mbpp"],
+                                  orderings=2).validate_all()
+    assert report.status == "failed"
+    assert any("ran 5 orderings" in p for p in report.collection.problems)
+
+    report = DeterminismValidator(folder, window=QWEN_WINDOW, datasets=["gsm8k", "mbpp"],
+                                  orderings=5).validate_all()
+    assert not any("orderings" in p for p in report.collection.problems)

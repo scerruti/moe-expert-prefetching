@@ -465,6 +465,11 @@ class DeterminismValidator:
             result.reason = "the datasets collected and the number of orderings weren't given"
             logger.warning(f"Collection check NOT RUN: {result.reason}")
             return result
+        # The caller's count must match the run's, or deleted orderings could pass (#160 review)
+        recorded = (self.manifest or {}).get("num_orderings")
+        if recorded is not None and recorded != self.orderings:
+            result.problems.append(f"the collection ran {recorded} orderings (manifest.json), "
+                                   f"but {self.orderings} were given to check")
         full = self.parquet_dir / "full"
         determinism = self.parquet_dir / "determinism"
         if not full.is_dir():

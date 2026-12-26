@@ -196,3 +196,20 @@ def test_a_toy_collection_passes_the_same_batch_check(tmp_path):
     assert report.same_batch.compared_rows > 0
     assert report.near_tie.status == "ran", report.summary
     assert report.status == "passed", report.summary
+
+
+def test_a_hook_removal_failure_leaves_the_manifest_closed(tmp_path):
+    """Forced failure: the manifest is closed before the hooks are removed, so it can't stay "running" (#160 review)."""
+    pipeline, _, _ = recording_pipeline(tmp_path, num_runs=2)
+    with_model(pipeline)
+
+    def broken_cleanup():
+        raise RuntimeError("hooks stuck")
+
+    pipeline.capture = SimpleNamespace(cleanup=broken_cleanup)
+    with pytest.raises(RuntimeError, match="hooks stuck"):
+        pipeline.run_collection()
+
+    manifest = manifest_of(pipeline)
+    assert manifest["status"] == "finished"
+    assert manifest["results"]["orderings_completed"] == 2
