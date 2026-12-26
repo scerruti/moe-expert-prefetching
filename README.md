@@ -10,10 +10,14 @@ We use **Qwen1.5-MoE-A2.7B** in unquantized fp16 on a Colab A100. At each of 24 
 
 The collector processes all 8,792 GSM8K questions and 974 MBPP prompts once. It also runs a stratified sample of 200 prompts per dataset in five shuffled orders. Identical batches must reproduce routing bit for bit. Changing the batch can change which expert wins a near-tie.
 
+**For what's in progress, what's blocked and what to do next, read [HANDOFF.md](HANDOFF.md).**
+
 ## Where to start
 
 | Location | Contents |
 | --- | --- |
+| [Handoff](HANDOFF.md) | Current state, order of work, open pull requests, and title and label rules |
+| [Contributing](CONTRIBUTING.md) | Test, failure handling, CI and review requirements |
 | [System design](SYSTEM_DESIGN.md) | Routing, Parquet schema, validation and the five research phases |
 | [Phase 1 model decision](PHASE_1_MODEL_DECISION.md) | Why we chose Qwen and switched to fp16 |
 | [Phase 1 scripts](phase_1/scripts/README.md) | Collection entry point, hooks, storage and tests |
@@ -22,4 +26,47 @@ The collector processes all 8,792 GSM8K questions and 974 MBPP prompts once. It 
 | [Phase 2](phase_2/) | Earlier planning notes and an optional [GSM8K grouping experiment](phase_2/experiments/gsm8k/GROUPING_STRATEGY.md) |
 | [Background](docs/) | [Prior work](docs/PRIOR_WORK_McNAIR.md), [discussions](docs/conversations/) and [references](docs/references/) |
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for test and review requirements and [CONTRIBUTORS.md](CONTRIBUTORS.md) for the team.
+## Set up
+
+You need Python 3.13, the version CI uses. The CPU tests run on a laptop. The first run downloads the datasets and the tokenizer from Hugging Face.
+
+```bash
+git clone https://github.com/scerruti/moe-expert-prefetching.git
+cd moe-expert-prefetching
+python3.13 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```
+
+Keep the versions in `requirements.txt`. pytest refuses to start if an installed package doesn't match its pin.
+
+## Run the tests
+
+```bash
+python -m pytest -m "not gpu"
+```
+
+GPU tests need the real model, so they run on Colab with `pytest -m gpu`. Run them at the PR's final commit when it changes GPU code or dependencies. The full suite needs an 80 GB A100. See [CONTRIBUTING.md](CONTRIBUTING.md#continuous-integration).
+
+## Collect routing data
+
+Collection needs a Colab A100, 40 or 80 GB.
+
+1. Open the [collection notebook](phase_1/notebooks/Phase1_Full_Collection_Colab.ipynb) in Colab and choose an A100 runtime.
+2. Set `REF` to the branch or commit to collect from. For a quick trial, set `SUBSET_SIZE` to a small number.
+3. Run every cell. The results are copied to your Drive, in a folder named after the commit.
+4. Disconnect and delete the runtime to stop GPU billing.
+
+The official collection hasn't run yet. Check [HANDOFF.md](HANDOFF.md) before you start one.
+
+## Contribute
+
+1. Read [HANDOFF.md](HANDOFF.md), then pick an issue labelled `Ready` and assign yourself.
+2. Create a branch from `main` named after the issue, such as `fix/121-hook-cleanup`.
+3. Make the change, with tests that check values and at least one that forces a failure.
+4. Open a PR titled `[I-121] What it does`. Fill in the template, assign yourself, add labels and request a review.
+5. Update [HANDOFF.md](HANDOFF.md) in the same PR if the project's state changed.
+
+`main` needs an approving review and a passing `cpu-tests` check before a merge.
+
+See [CONTRIBUTORS.md](CONTRIBUTORS.md) for the team.
