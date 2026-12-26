@@ -38,7 +38,7 @@ Phase 2 starts with slice 28.1 of [#28](https://github.com/scerruti/moe-expert-p
 | [#150](https://github.com/scerruti/moe-expert-prefetching/pull/150) | #122 | Approved, GPU tests passed | Merge after the hold, then close #122 by hand |
 | [#152](https://github.com/scerruti/moe-expert-prefetching/pull/152) | #137 | Approved | Merge after the hold |
 | [#158](https://github.com/scerruti/moe-expert-prefetching/pull/158) | #142 | Approved | Merge after the hold |
-| [#151](https://github.com/scerruti/moe-expert-prefetching/pull/151) | #110 | Changes requested | Update for #60 and #128, which have merged |
+| [#151](https://github.com/scerruti/moe-expert-prefetching/pull/151) | #110 | Changes made in `32a28f5` | Review again, then merge after the hold |
 | [#155](https://github.com/scerruti/moe-expert-prefetching/pull/155) | #153 | Changes requested | Say `Refs #153`, add two failure tests |
 | [#156](https://github.com/scerruti/moe-expert-prefetching/pull/156) | #154 | Changes requested | Say `Refs #154`, refuse fewer than two orderings |
 | [#157](https://github.com/scerruti/moe-expert-prefetching/pull/157) | #10 | Changes requested | Merge after #155 and #156, and close #153 and #154 from it |
