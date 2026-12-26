@@ -27,6 +27,8 @@ logger = logging.getLogger(__name__)
 class MBPPLoader:
     """Load MBPP (Mostly Basic Programming Problems) dataset."""
 
+    REVISION = "4bb6404fdc6cacfda99d4ac4205087b89d32030c"
+
     def __init__(self):
         """Initialize MBPP loader."""
         self.dataset_name = "google-research-datasets/mbpp"
@@ -46,7 +48,7 @@ class MBPPLoader:
         """
         logger.info(f"Loading MBPP {split} split...")
 
-        dataset = load_dataset(self.dataset_name, split=split)
+        dataset = load_dataset(self.dataset_name, split=split, revision=self.REVISION)
 
         if num_examples is not None:
             dataset = dataset.select(range(min(num_examples, len(dataset))))
@@ -68,7 +70,7 @@ class MBPPLoader:
         """Get sizes of each split."""
         splits = {}
         for split in ["train", "validation", "test"]:
-            dataset = load_dataset(self.dataset_name, split=split)
+            dataset = load_dataset(self.dataset_name, split=split, revision=self.REVISION)
             splits[split] = len(dataset)
         return splits
 
@@ -134,6 +136,8 @@ class MBPPLoader:
 class GSM8KLoader:
     """Load GSM8K (Grade School Math 8K) dataset."""
 
+    REVISION = "740312add88f781978c0658806c59bc2815b9866"
+
     def __init__(self):
         """Initialize GSM8K loader."""
         self.dataset_name = "openai/gsm8k"
@@ -157,7 +161,7 @@ class GSM8KLoader:
         logger.info(f"Loading GSM8K {split} split...")
 
         # GSM8K needs 'main' configuration
-        dataset = load_dataset(self.dataset_name, "main", split=split)
+        dataset = load_dataset(self.dataset_name, "main", split=split, revision=self.REVISION)
 
         if num_examples is not None:
             dataset = dataset.select(range(min(num_examples, len(dataset))))
@@ -217,7 +221,7 @@ class GSM8KLoader:
         splits = {}
         for split in ["train", "test"]:
             try:
-                dataset = load_dataset(self.dataset_name, "main", split=split)
+                dataset = load_dataset(self.dataset_name, "main", split=split, revision=self.REVISION)
                 splits[split] = len(dataset)
             except Exception as e:
                 logger.warning(f"Could not load {split}: {e}")
@@ -298,7 +302,9 @@ def test_loaders():
     # Count tokens
     print("\n3. Counting tokens...")
     try:
-        tokenizer = AutoTokenizer.from_pretrained("mistralai/Mixtral-8x7B-Instruct-v0.1")
+        from model_loader import ModelConfig
+        model = ModelConfig.get("mixtral-8x7b")
+        tokenizer = AutoTokenizer.from_pretrained(model["model_id"], revision=model["revision"])
     except Exception as e:
         print(f"⚠️  Could not load tokenizer: {e}")
         tokenizer = None

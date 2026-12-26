@@ -18,6 +18,8 @@ import pytest
 
 from determinism_validation import compute_window
 
+pytestmark = pytest.mark.integration
+
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 SAMPLE = HERE / "fixtures" / "trial_sample"
@@ -43,6 +45,7 @@ def test_the_committed_window_record_matches_the_documented_figures():
     assert (record["target_rate"], record["margin"], record["required_root_changes"]) == (0.01, 3.0, 99)
 
 
+@pytest.mark.trial_data
 @pytest.mark.skipif(not (TRIAL / "determinism").is_dir(),
                     reason=f"needs the full trial data at {TRIAL} (414 MB, not in git); set MOE_TRIAL_DIR")
 def test_the_full_trial_reproduces_the_window_record():

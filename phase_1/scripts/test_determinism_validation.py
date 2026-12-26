@@ -18,11 +18,14 @@ from pathlib import Path
 import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
+import pytest
 
 from determinism_validation import (
     DeterminismValidator,
     ValidationReport,
 )
+
+pytestmark = pytest.mark.integration
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
