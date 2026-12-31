@@ -1,0 +1,7 @@
+pip-audit==2.10.1
+bandit==1.9.4
+uv==0.13.15
+pyyaml==6.0.4
+pip-requirements-parser==32.0.1
+packaging==26.4
+defusedxml==0.7.1

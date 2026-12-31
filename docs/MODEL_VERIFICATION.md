@@ -1,5 +1,9 @@
 # Model Architecture Verification
 
+> **Historical notes from September 2026.** These were the candidates before
+> the team chose Qwen1.5-MoE-A2.7B. See the [Phase 1 model decision](../PHASE_1_MODEL_DECISION.md)
+> for the checkpoint, precision and hardware used for collection.
+
 ## Qwen3.8-27B – NOT MoE ❌
 
 **Status:** Confirmed NOT Mixture-of-Experts
