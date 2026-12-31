@@ -54,7 +54,7 @@ def test_model_loading():
 
     pipeline = FullPipeline(
         model_name="qwen1.5-moe-a2.7b",
-        num_runs=1,
+        num_runs=2,
         subset_size=2,
     )
 
@@ -100,7 +100,7 @@ def test_single_pass_execution():
 
         pipeline = FullPipeline(
             model_name="qwen1.5-moe-a2.7b",
-            num_runs=1,
+            num_runs=2,
             subset_size=2,
             output_dir=Path(tmpdir),
         )
@@ -248,7 +248,7 @@ def test_pipeline_error_handling():
     with tempfile.TemporaryDirectory() as tmpdir:
         pipeline = FullPipeline(
             model_name="qwen1.5-moe-a2.7b",
-            num_runs=1,
+            num_runs=2,
             subset_size=2,
             output_dir=Path(tmpdir),
         )
@@ -284,7 +284,7 @@ def test_determinism_seed_control():
     with tempfile.TemporaryDirectory() as tmpdir:
         pipeline = FullPipeline(
             model_name="qwen1.5-moe-a2.7b",
-            num_runs=1,
+            num_runs=2,
             subset_size=5,
             output_dir=Path(tmpdir),
         )
