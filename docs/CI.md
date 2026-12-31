@@ -119,11 +119,12 @@ suite and saves the device, environment, tested SHA, logs, JUnit, coverage and s
 result under `reports/`. Each run first removes the previous run's files. Failed runs
 do not leave a success-result file. Publish these files where reviewers can read
 them, then dispatch **Record reviewed GPU result** with the PR number, tested SHA,
-actual result and HTTPS evidence URL.
+actual result and HTTPS evidence URL. A link to the PR comment that has the log works.
 
 The attestation workflow checks that the PR is open and still has the tested SHA.
-It posts only the supplied result as `gpu-tests` on that SHA. It executes no
-checked-out repository code and does not need a passing `cpu-tests` status.
+It posts only the supplied result as `gpu-tests` on that SHA, with the username of
+whoever recorded it. It executes no checked-out repository code and does not need a
+passing `cpu-tests` status.
 A reviewer is responsible for checking the linked GPU evidence.
 
 PRs changing requirements or lock inputs require the latest `gpu-tests` status

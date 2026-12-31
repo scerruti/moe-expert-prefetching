@@ -118,8 +118,11 @@ def test_audit_cpu_mapping_and_unpinned_failure(tmp_path):
 
 def attestation_program():
     workflow = yaml.safe_load((ROOT / ".github/workflows/gpu-attestation.yml").read_text())
+    assert workflow["permissions"] == {"pull-requests": "read", "statuses": "write"}
     assert all("uses" not in step for step in workflow["jobs"]["attest"]["steps"])
-    code = workflow["jobs"]["attest"]["steps"][0]["run"]
+    step = workflow["jobs"]["attest"]["steps"][0]
+    assert step["env"]["ACTOR"] == "${{ github.actor }}"
+    code = step["run"]
     code = code.split("<<'PY'\n", 1)[1].rsplit("\nPY", 1)[0]
     namespace = {"__name__": "attestation_test"}
     exec(compile(code, "gpu-attestation.yml", "exec"), namespace)
@@ -129,18 +132,20 @@ def attestation_program():
 def test_attestation_posts_only_the_exact_current_head_and_preserves_result():
     attest = attestation_program()
     sha = "a" * 40
-    env = {"PR": "123", "TESTED_SHA": sha, "RESULT": "success", "EVIDENCE": "https://example.org/log"}
+    env = {"PR": "123", "TESTED_SHA": sha, "RESULT": "success", "EVIDENCE": "https://example.org/log",
+           "ACTOR": "octocat"}
     calls = []
+    pr_state = "open"
 
     def api(path, payload=None):
         calls.append((path, payload))
-        return {"head": {"sha": sha}, "state": "open"}
+        return {"head": {"sha": sha}, "state": pr_state}
 
     for result in ("success", "failure", "error"):
         attest({**env, "RESULT": result}, api)
         assert calls[-1] == ("/statuses/" + sha, {
             "context": "gpu-tests", "state": result, "target_url": env["EVIDENCE"],
-            "description": "Reviewed GPU result; inspect linked evidence"})
+            "description": f"GPU {result}, recorded by octocat; see evidence"})
     for change in ({"TESTED_SHA": "b" * 40}, {"PR": "123; echo bad"},
                    {"TESTED_SHA": "abc"}, {"RESULT": "pending"},
                    {"EVIDENCE": "http://example.org"}, {"EVIDENCE": "https://user:secret@example.org"}):
@@ -148,6 +153,12 @@ def test_attestation_posts_only_the_exact_current_head_and_preserves_result():
         with pytest.raises(ValueError):
             attest({**env, **change}, api)
         assert not any(payload for _, payload in calls)
+
+    calls.clear()
+    pr_state = "closed"
+    with pytest.raises(ValueError, match="open PR"):
+        attest(env, api)
+    assert not any(payload for _, payload in calls)
 
 
 def test_gpu_wrapper_refuses_wrong_sha_and_dirty_checkout(tmp_path):
