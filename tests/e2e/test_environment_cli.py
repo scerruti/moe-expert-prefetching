@@ -17,7 +17,11 @@ def test_environment_command_reports_versions_and_creates_directories(tmp_path, 
     modules.mkdir()
     for name, version in get_required_requirements():
         value = "0.0" if mismatch and name == "torch" else version
-        (modules / (name + ".py")).write_text(f"__version__ = {value!r}\n")
+        (modules / (name + ".py")).write_text("")
+        # The command reads installed versions from package metadata, as pip does
+        info = modules / f"{name}-{value}.dist-info"
+        info.mkdir()
+        (info / "METADATA").write_text(f"Metadata-Version: 2.1\nName: {name}\nVersion: {value}\n")
     result = subprocess.run(
         [sys.executable, str(CLI), "--create-dirs"], cwd=tmp_path,
         env={**os.environ, "PYTHONPATH": str(modules)},

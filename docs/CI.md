@@ -86,9 +86,9 @@ collection, including when pytest starts from a nested directory.
 Each runner invocation writes a fresh JUnit report and coverage report. A failed
 pytest run, empty suite, skipped test, malformed report, or missing coverage fails
 the stage. Network failures remain failures. Environment E2E uses controlled
-package-version modules to test the existing command's success, mismatch, exit
-status and directory creation. It does not certify the scientific environment:
-that legacy command still contains version expectations older than requirements.txt.
+package metadata to test the command's success, mismatch, exit status and directory
+creation. It does not certify the scientific environment, because the packages it
+checks are stand-ins. The command itself reads its versions from `requirements.txt`.
 
 ## GPU evidence
 
