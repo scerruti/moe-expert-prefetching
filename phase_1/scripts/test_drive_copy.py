@@ -14,6 +14,8 @@ import pytest
 from drive_copy import copy_collection, copy_report, drive_target, run_started
 from run_manifest import MANIFEST_NAME
 
+pytestmark = pytest.mark.unit
+
 STARTED = "20261226T0312Z"
 
 

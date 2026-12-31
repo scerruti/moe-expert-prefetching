@@ -19,6 +19,8 @@ import pytest
 from determinism_validation import DeterminismValidator, compute_window
 from run_manifest import MANIFEST_NAME, ManifestError
 
+pytestmark = pytest.mark.integration
+
 HERE = Path(__file__).resolve().parent
 SAMPLE = HERE / "fixtures" / "trial_sample"
 QWEN = "qwen1.5-moe-a2.7b"

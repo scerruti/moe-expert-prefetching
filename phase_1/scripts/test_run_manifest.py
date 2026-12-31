@@ -28,6 +28,8 @@ from run_manifest import MANIFEST_NAME
 from test_collection_scope import CharTokenizer, recording_pipeline, synthetic_prompts
 from routing_test_helpers import make_capture, make_toy_qwen
 
+pytestmark = pytest.mark.integration
+
 REPO = Path(__file__).resolve().parents[2]
 
 

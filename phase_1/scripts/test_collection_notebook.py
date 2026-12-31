@@ -11,6 +11,10 @@ no longer runs.
 import json
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.unit
+
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 NOTEBOOK = REPO / "phase_1" / "notebooks" / "Phase1_Full_Collection_Colab.ipynb"
