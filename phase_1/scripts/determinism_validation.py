@@ -14,7 +14,8 @@ Implements the check decided in phase_1/docs/determinism_check.md (#128):
   knock-on. Each root change's gap (the k-th minus the (k+1)-th expert's
   probability, the smaller of the two orderings') is compared with the model's
   near-tie window. Root changes outside it are warnings to investigate, not
-  failures; knock-ons are reported, never judged.
+  failures; knock-ons are reported, never judged. The counts are also split by
+  dataset, token position and layer (#142).
 - The window is computed from a pilot run (compute_window), never chosen.
 - Data quality: no NaN/inf, probabilities sum to 1.0, valid indices.
 - Expert activation: frequency per layer (from full/ when present).
@@ -45,6 +46,11 @@ KEY_COLUMNS = ["sequence_id", "token_position", "layer_index"]
 ORDERING_FILE = re.compile(r"^run_(\d+)_(\w+)\.parquet$")
 REPEAT_FILE = re.compile(r"^repeat_run_0_(\w+)\.parquet$")
 COMPARISON = "ordering 0 against each other ordering"
+
+# The near-tie breakdowns' position buckets (#142): the ones #114 published, but with
+# no upper edge on the last, so late positions are counted.
+POSITION_EDGES = [-1, 0, 4, 16, 64, np.inf]
+POSITION_BUCKETS = ["0", "1-4", "5-16", "17-64", "65+"]
 
 # Project-wide constants for computing a model's near-tie window
 # (phase_1/docs/determinism_check.md): a 1% target rate and a 3x margin.
@@ -106,6 +112,12 @@ class NearTieCheckResult:
     largest_root_gap: Optional[float] = None
     outside_window: List[Dict[str, Any]] = field(default_factory=list)  # warnings, not failures
     problems: List[str] = field(default_factory=list)
+    # The counts above split three ways (#142), whatever the status: see _breakdown.
+    # Empty if no decisions could be compared.
+    by_dataset: List[Dict[str, Any]] = field(default_factory=list)
+    by_position: List[Dict[str, Any]] = field(default_factory=list)
+    by_layer: List[Dict[str, Any]] = field(default_factory=list)
+    root_gaps: Dict[str, Any] = field(default_factory=dict)  # exact_ties, p50, p90, p99; {} without roots
 
 
 @dataclass
@@ -238,6 +250,7 @@ class OrderingComparison:
     compared: int
     k: int
     problems: List[str]
+    decisions: pd.DataFrame  # every compared decision's key, with changed and is_root flags
 
 
 def compare_orderings(path_a: Path, path_b: Path) -> OrderingComparison:
@@ -256,7 +269,7 @@ def compare_orderings(path_a: Path, path_b: Path) -> OrderingComparison:
                               "layer_index": pd.Series(dtype=np.int64),
                               "gap": pd.Series(dtype=np.float64),
                               "is_root": pd.Series(dtype=bool)})
-        return OrderingComparison(empty, 0, 0, problems)
+        return OrderingComparison(empty, 0, 0, problems, empty.assign(changed=False))
     keys, probs_a, probs_b, sel_a, sel_b = aligned
     k = sel_a.shape[1]
     changed = (np.sort(sel_a, axis=1) != np.sort(sel_b, axis=1)).any(axis=1)
@@ -264,7 +277,46 @@ def compare_orderings(path_a: Path, path_b: Path) -> OrderingComparison:
                      _topk_boundary_gap(probs_b.astype(np.float64), k))
     changes = keys[changed].assign(gap=gap[changed]).reset_index(drop=True)
     changes["is_root"] = _mark_roots(changes)
-    return OrderingComparison(changes, len(keys), k, problems)
+    decisions = keys.assign(changed=changed, is_root=False)
+    decisions.loc[changed, "is_root"] = changes["is_root"].to_numpy()
+    return OrderingComparison(changes, len(keys), k, problems, decisions)
+
+
+def _breakdown(decisions: pd.DataFrame, by: str) -> List[Dict[str, Any]]:
+    """One record per group: its counts, and each as a share of the decisions compared
+    in that group. A category with nothing compared is listed, with shares of None:
+    0 would say nothing changed there."""
+    records = []
+    for name, rows in decisions.groupby(by, observed=False):
+        compared, changed, roots = len(rows), int(rows["changed"].sum()), int(rows["is_root"].sum())
+        counts = {"changed_decisions": changed, "root_changes": roots, "knock_ons": changed - roots}
+        shares = {f"{count}_share": n / compared if compared else None for count, n in counts.items()}
+        records.append({by: name, "compared_decisions": compared, **counts, **shares})
+    return records
+
+
+def _breakdown_lines(nt: NearTieCheckResult) -> List[str]:
+    """The change statistics as text: totals first, then each breakdown."""
+    lines = ["", f"Where routing changed ({nt.comparison})"]
+    if nt.status == "failed":
+        lines.append("NOT RELIABLE: the near-tie check failed (see its problems above).")
+    if nt.root_gaps:
+        gaps = nt.root_gaps
+        lines.append(f"Root-change gaps: {gaps['exact_ties']:,} of {nt.root_changes:,} are exact ties; p50 {gaps['p50']:.6f}, "
+                     f"p90 {gaps['p90']:.6f}, p99 {gaps['p99']:.6f}, largest {nt.largest_root_gap:.6f}")
+    lines += ["Each % is of the decisions compared in that row. A knock-on is a change that an earlier one could",
+              "explain, so a change at a later position or deeper layer is less likely to count as a root change.",
+              f"{'':<16}{'compared':>10}{'changed':>18}{'root changes':>18}{'knock-ons':>18}"]
+    rows = [("all", vars(nt))]  # the totals have the same names as a group's counts
+    rows += [(r["dataset"], r) for r in nt.by_dataset]
+    rows += [(f"position {r['position_bucket']}", r) for r in nt.by_position]
+    rows += [(f"layer {r['layer_index']}", r) for r in nt.by_layer]
+    for name, r in rows:
+        compared = r["compared_decisions"]
+        lines.append(f"{name:<16}{compared:>10,}" + "".join(
+            f"{r[count]:>10,}" + (f"{r[count] / compared:>8.2%}" if compared else f"{'n/a':>8}")
+            for count in ("changed_decisions", "root_changes", "knock_ons")))
+    return lines
 
 
 def _orderings(folder: Path) -> Dict[str, List[Path]]:
@@ -568,7 +620,7 @@ class DeterminismValidator:
         runs = _orderings(self.parquet_dir)
         if not runs:
             result.problems.append("no run_<n>_<dataset>.parquet orderings to compare")
-        root_gaps = []
+        root_gaps, decisions = [], []
         for dataset, paths in runs.items():
             if len(paths) < 2:
                 result.problems.append(f"{dataset}: {len(paths)} ordering; at least 2 are needed")
@@ -591,6 +643,7 @@ class DeterminismValidator:
                 result.root_changes += len(roots)
                 result.knock_ons += len(changes) - len(roots)
                 root_gaps.extend(roots.gap.tolist())
+                decisions.append(comparison.decisions.assign(dataset=dataset))
                 if not has_window:
                     continue
                 for row in roots[roots.gap > result.window].itertuples(index=False):
@@ -599,6 +652,21 @@ class DeterminismValidator:
                         "token_position": int(row.token_position), "layer_index": int(row.layer_index),
                         "gap": float(row.gap)})
         result.largest_root_gap = float(max(root_gaps)) if root_gaps else None
+        if root_gaps:
+            # inverted_cdf gives a gap that occurred, not a value between two
+            result.root_gaps = {"exact_ties": root_gaps.count(0.0), **{
+                f"p{p}": float(np.percentile(root_gaps, p, method="inverted_cdf")) for p in (50, 90, 99)}}
+        if result.compared_decisions:
+            table = pd.concat(decisions, ignore_index=True)
+            # Categories keep a dataset or bucket with nothing compared in the breakdown
+            table["dataset"] = pd.Categorical(table["dataset"], categories=list(runs))
+            table["position_bucket"] = pd.cut(table["token_position"], POSITION_EDGES, labels=POSITION_BUCKETS)
+            result.by_dataset = _breakdown(table, "dataset")
+            result.by_position = _breakdown(table, "position_bucket")
+            result.by_layer = _breakdown(table, "layer_index")
+            unplaced = int(table[["position_bucket", "layer_index"]].isna().any(axis=1).sum())
+            if unplaced:
+                result.problems.append(f"{unplaced} compared decisions have no valid token position or layer")
         if result.problems:
             result.status = "failed"
             logger.error(f"Near-tie check FAILED: {result.problems}")
@@ -685,6 +753,8 @@ class DeterminismValidator:
         lines.append({"passed": "🎉 ALL VALIDATION CHECKS PASSED",
                       "incomplete": "⚠️  INCOMPLETE - a check could not run (see above)",
                       "failed": "⚠️  VALIDATION FAILED - Review above results"}[report.status])
+        if nt.compared_decisions:
+            lines += _breakdown_lines(nt)
         return "\n".join(lines)
 
     def save_report(self, report: ValidationReport, output_path: Path) -> None:
