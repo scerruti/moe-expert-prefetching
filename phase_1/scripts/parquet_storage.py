@@ -132,9 +132,11 @@ class RoutingParquetWriter:
         self._writer.close()
 
     def __enter__(self) -> "RoutingParquetWriter":
+        """Use the writer in a with block, so the file is always closed."""
         return self
 
     def __exit__(self, exc_type, exc, tb) -> None:
+        """Write the remaining rows and close; after an error, close without writing the buffered rows."""
         if exc_type is None:
             self.close()
         else:

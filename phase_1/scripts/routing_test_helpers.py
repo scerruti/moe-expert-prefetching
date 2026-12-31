@@ -49,6 +49,7 @@ def make_toy_qwen(top_k=QWEN_TOP_K, seed=0):
 
 
 def make_capture(model, device="cpu"):
+    """A ForwardPassCapture around an already-built model, with its router hooks attached."""
     capture = ForwardPassCapture("qwen1.5-moe-a2.7b", device=device)
     capture.model = model
     capture.setup_hooks()

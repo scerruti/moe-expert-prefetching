@@ -19,10 +19,12 @@ GPU_FIXTURES = {"qwen_model"}
 
 
 def pytest_configure(config):
+    """Register the gpu marker, so `pytest -m gpu` works without a warning."""
     config.addinivalue_line("markers", "gpu: needs a CUDA GPU and the real model (run on Colab, not in CI)")
 
 
 def pytest_collection_modifyitems(config, items):
+    """Mark every test that uses a GPU fixture as gpu, and skip it when there is no CUDA GPU."""
     # The root startup guard must run before an incompatible torch can be imported.
     import torch
 
