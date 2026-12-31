@@ -68,7 +68,6 @@ def test_model_loading():
     logger.info(f"✅ Model loaded with {len(pipeline.capture.hooks)} hooks")
 
     pipeline.capture.cleanup()
-    return True
 
 
 def test_dataset_loading():

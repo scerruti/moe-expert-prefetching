@@ -53,8 +53,6 @@ def test_tokenization_basic(qwen_tokenizer):
     assert result["token_tensors"]["input_ids"].shape[0] == len(SAMPLE_PROMPTS)
     logger.info(f"✅ Tensor shape: {result['token_tensors']['input_ids'].shape}")
 
-    return result
-
 
 def test_repeated_tokens(qwen_tokenizer):
     """Test tracking of repeated tokens."""
@@ -78,8 +76,6 @@ def test_repeated_tokens(qwen_tokenizer):
 
     assert len(repeated) > 0, "Should have found repeated tokens"
     logger.info(f"✅ Repeated token tracking works")
-
-    return result
 
 
 def test_output_format(qwen_tokenizer):
@@ -110,8 +106,6 @@ def test_output_format(qwen_tokenizer):
     assert metadata["num_prompts"] == len(SAMPLE_PROMPTS)
     logger.info(f"✅ Metadata format correct")
 
-    return result
-
 
 def test_stats_persistence(qwen_tokenizer):
     """Test saving and loading token statistics."""
@@ -139,8 +133,6 @@ def test_stats_persistence(qwen_tokenizer):
 
     assert len(loaded) == result["metadata"]["unique_tokens"]
     logger.info(f"✅ Statistics loaded and verified")
-
-    return True
 
 
 def test_edge_cases_empty_and_long(qwen_tokenizer):
@@ -171,8 +163,6 @@ def test_edge_cases_empty_and_long(qwen_tokenizer):
     assert tensor_shape[0] == len(edge_prompts)
     logger.info(f"✅ Tensor shape correct: {tensor_shape}")
 
-    return result
-
 
 def test_special_characters_and_unicode(qwen_tokenizer):
     """Test handling of special characters and Unicode."""
@@ -200,8 +190,6 @@ def test_special_characters_and_unicode(qwen_tokenizer):
         assert all(isinstance(ts, str) for ts in token_str_list)
     logger.info(f"✅ All token strings decoded correctly")
 
-    return result
-
 
 def test_duplicate_prompts(qwen_tokenizer):
     """Test that duplicate prompts are handled correctly."""
@@ -226,8 +214,6 @@ def test_duplicate_prompts(qwen_tokenizer):
     repeated = pipeline.get_repeated_tokens()
     assert len(repeated) > 0, "Should find repeated tokens from duplicate prompts"
     logger.info(f"✅ Detected {len(repeated)} tokens appearing multiple times across duplicate prompts")
-
-    return result
 
 
 def test_batch_processing_realistic_scale(qwen_tokenizer):
@@ -258,8 +244,6 @@ def test_batch_processing_realistic_scale(qwen_tokenizer):
     assert batch_size == 100
     logger.info(f"✅ Tensor batch size: {batch_size}")
 
-    return result
-
 
 def test_multi_model_compatibility(qwen_tokenizer):
     """Test tokenization with different model architectures."""
@@ -284,8 +268,6 @@ def test_multi_model_compatibility(qwen_tokenizer):
         assert field in result_q, f"Missing {field}"
 
     logger.info(f"✅ All required fields present and compatible across models")
-
-    return result_q
 
 
 def test_output_integration_with_routing(qwen_tokenizer):
@@ -315,8 +297,6 @@ def test_output_integration_with_routing(qwen_tokenizer):
     assert "num_prompts" in result["metadata"]
     assert "total_tokens" in result["metadata"]
     logger.info(f"✅ Metadata complete for Phase 1 routing schema")
-
-    return result
 
 
 def main():
