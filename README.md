@@ -10,14 +10,14 @@ We use **Qwen1.5-MoE-A2.7B** in unquantized fp16 on a Colab A100. At each of 24 
 
 The collector processes all 8,792 GSM8K questions and 974 MBPP prompts once. It also runs a stratified sample of 200 prompts per dataset in five shuffled orders. Identical batches must reproduce routing bit for bit. Changing the batch can change which expert wins a near-tie.
 
-**For what's in progress, what's blocked and what to do next, read [HANDOFF.md](HANDOFF.md).**
+**For what's in progress, what's blocked and what to do next, see the [Project status](https://github.com/scerruti/moe-expert-prefetching/discussions/141) discussion, the [Phase 1 board](https://github.com/users/scerruti/projects/1) and the [Phase 2 board](https://github.com/users/scerruti/projects/2).**
 
 ## Where to start
 
 | Location | Contents |
 | --- | --- |
-| [Handoff](HANDOFF.md) | Current state, order of work, open pull requests, and title and label rules |
-| [Contributing](CONTRIBUTING.md) | Test, failure handling, CI and review requirements |
+| [Project status](https://github.com/scerruti/moe-expert-prefetching/discussions/141) | Where the project stands, updated weekly |
+| [Contributing](CONTRIBUTING.md) | Test, failure handling, CI and review requirements, decisions to keep, and title, assignee and label rules |
 | [System design](SYSTEM_DESIGN.md) | Routing, Parquet schema, validation and the five research phases |
 | [Phase 1 model decision](PHASE_1_MODEL_DECISION.md) | Why we chose Qwen and switched to fp16 |
 | [Phase 1 scripts](phase_1/scripts/README.md) | Collection entry point, hooks, storage and tests |
@@ -57,16 +57,15 @@ Collection needs a Colab A100, 40 or 80 GB.
 3. Run every cell. The results are copied to your Drive, in a folder named after the commit.
 4. Disconnect and delete the runtime to stop GPU billing.
 
-The official collection hasn't run yet. Check [HANDOFF.md](HANDOFF.md) before you start one.
+The official collection hasn't run yet. Check [Project status](https://github.com/scerruti/moe-expert-prefetching/discussions/141) before you start one.
 
 ## Contribute
 
-1. Read [HANDOFF.md](HANDOFF.md), then pick an issue labelled `Ready` and assign yourself.
+1. Check [Project status](https://github.com/scerruti/moe-expert-prefetching/discussions/141), then pick an unassigned issue labelled `Ready`. Assign yourself and move it to In progress on the board, in the same step.
 2. Create a branch from `main` named after the issue, such as `fix/121-hook-cleanup`.
 3. Make the change, with tests that check values and at least one that forces a failure.
-4. Open a PR titled `[I-121] What it does`. Fill in the template, assign yourself, add labels and request a review.
-5. Update [HANDOFF.md](HANDOFF.md) in the same PR if the project's state changed.
+4. Open a PR titled `[I-121] What it does`. Fill in the template, assign yourself, add labels and request a review. The [title and label rules](CONTRIBUTING.md#issues-and-pull-requests) are in CONTRIBUTING.md.
 
-`main` needs an approving review and a passing `cpu-tests` check before a merge.
+`main` needs at least one approving review and a passing `cpu-tests` check before a merge.
 
 See [CONTRIBUTORS.md](CONTRIBUTORS.md) for the team.
