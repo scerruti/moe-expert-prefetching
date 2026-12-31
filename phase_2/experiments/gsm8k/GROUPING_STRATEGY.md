@@ -1,46 +1,34 @@
 # GSM8K Grouping Strategy & Research Hypothesis
 
+> **Optional Phase 2 experiment.** These notes describe the original hypothesis.
+> Phase 1 collects all prompts without grouping them. The [Phase 2 plan](https://github.com/scerruti/moe-expert-prefetching/issues/112)
+> compares domains independently of this experiment.
+
 ## Overview
 
-GSM8K (7,473 training samples) is divided into **8 balanced groups** by mathematical complexity characteristics. The grouping strategy is designed to test whether problem characteristics correlate with expert activation patterns in MoE routing.
+Do problems of similar complexity use the same experts? The [eight groups](gsm8k_groups.json)
+cover the 7,473 GSM8K **training** examples. The grouping features come from
+reference answers. The model sees only the questions.
 
-## Grouping Rationale
+To compare groups, join each `sample_indices` entry to `sequence_id` in
+`full/gsm8k.parquet`. For example, index 6 maps to `gsm8k-train-00006`.
+Test indices start at zero again and have no group assignments.
 
-### Problem
-A single random dataset doesn't reveal how MoE routers specialize. We need samples that:
-1. Are internally consistent (similar expert activation within group)
-2. Differ meaningfully between groups (divergent expert activation across groups)
-3. Maintain dataset balance (no group dominates Phase 1 collection)
+## How the groups were formed
 
-### Solution: Complexity-Based Grouping
+The script counts reasoning steps in each reference answer. Of the 7,473
+answers, 1,961 take two steps, 3,808 take three or four, and 1,704 take five
+or more. It then groups answers by the largest number they contain.
 
-Groups are divided by three features that characterize problem *structure* and *difficulty*:
+| Largest number | Share of training examples |
+| --- | ---: |
+| Below 10 | 1.8% |
+| 10 to below 100 | 44.5% |
+| 100 to below 1,000 | 37.5% |
+| 1,000 or more | 16.2% |
 
-#### 1. **Reasoning Steps** (Primary feature)
-- **2 steps:** 1,961 samples (26%) — Simple two-step calculations
-- **3-4 steps:** 3,808 samples (51%) — Standard multi-step reasoning
-- **5+ steps:** 1,704 samples (23%) — Complex, deeply-reasoned problems
-
-**Why this matters:** 
-- Step count proxies problem complexity
-- More steps → longer token sequences → deeper expert routing
-- Different complexity levels likely require different expert patterns
-
-#### 2. **Magnitude of Numbers** (Secondary feature)
-- **<10:** 1.8% — Trivial scale problems
-- **10-100:** 44.5% — Small-scale word problems
-- **100-1000:** 37.5% — Medium-scale reasoning
-- **>1000:** 16.2% — Large-scale numerical problems
-
-**Why this matters:**
-- Magnitude affects problem semantics and solution strategies
-- Small numbers (10-100) might use different token patterns than large (>1000)
-- Different magnitude ranges → different mathematical operation distributions
-
-#### 3. **Operand Count** (Tertiary refinement)
-- Applied only to 3-4 step category (51% of dataset)
-- Breaks large dominant groups into balanced subgroups
-- Captures problem complexity nuance (2 numbers vs 20 numbers)
+Three- and four-step solutions account for half the examples. Within that
+category the script also counts the numbers in the answer to split large groups.
 
 ### Algorithm
 
@@ -57,16 +45,25 @@ For each sample:
     group_key = (step_category, magnitude_category)
 
 # Greedy assignment: assign each key to group with smallest size
-# Result: 2.56x variance (balanced within soft constraint)
 ```
 
-**Selection Rationale:** 
-- Iteration 1 (operators): 462.89x variance — Too skewed
-- Iteration 3 (steps × magnitude): 2.61x variance — Good
-- Iteration 4 (+ operands): 2.56x variance — Minimal improvement but selected
-- Iteration 5 (K-means): 6.72x variance — Worse
+In the original comparison, the largest group had 2.56 times as many
+examples as the smallest. Using only steps and magnitude gave a ratio
+of 2.61. The [development notes](gsm8k_grouping_process.md) record all five iterations.
 
-## Research Hypothesis
+## Proposed analysis
+
+Compare how often each expert appears in `selected_experts` at each layer,
+both within and across groups. Compare the same token IDs at similar positions
+to check whether differences persist after accounting for the wording and
+length of the questions.
+
+The original proposal below predates collection. Its overlap thresholds and
+likelihood estimates are untested hypotheses. They have no role in deciding
+whether a Phase 1 run passes validation.
+
+<details>
+<summary>Original research hypothesis and proposed thresholds</summary>
 
 ### Primary Question
 **Do problem complexity characteristics (steps, magnitude, operands) correlate with MoE expert activation patterns?**
@@ -110,11 +107,9 @@ Groups with similar complexity characteristics will:
    - Groups might activate 70-80% overlapping expert sets
    - Only 20-30% expert variance between groups
 
-## Phase 1 Validation Plan
-
 ### What to Measure
 
-For each group, capture:
+Compute these summaries from the collected rows for each group.
 ```
 Expert Activation Matrix:
   [group_id, layer, token_position, top_k_experts, activation_scores]
@@ -144,23 +139,6 @@ Aggregated Statistics:
 - Between-group overlap: >70%
 - Indicates grouping strategy doesn't correlate with expert activation
 - Router might be routing on other features (not problem complexity)
-
-### Output
-
-Phase 1 generates:
-```
-phase_1/data/routing_telemetry_by_group/
-  ├── group_0/
-  │   ├── expert_frequencies.json
-  │   ├── layer_expert_usage.json
-  │   └── sample_routing_logs.jsonl
-  ├── group_1/
-  ├── ...
-  └── analysis/
-      ├── within_group_similarity.json
-      ├── between_group_divergence.json
-      └── expert_specialization_report.md
-```
 
 ## Expected Outcomes
 
@@ -199,16 +177,10 @@ phase_1/data/routing_telemetry_by_group/
 - Need different hypothesis about router specialization
 - Explore operation-based, domain-based, or empirical clustering
 
-## Files
+</details>
 
-- **Algorithm:** `phase_1/scripts/gsm8k_grouping.py` (Iteration 4 selected)
-- **Group assignments:** `phase_1/data/gsm8k_groups.json` (reproducible, version controlled)
-- **Process documentation:** `phase_1/docs/gsm8k_grouping_process.md` (algorithm iterations)
-- **Dataset loader:** `phase_1/scripts/dataset_loaders.py` (group-based loading support)
+## Reproducing the assignments
 
-## Next Steps
-
-1. **Phase 1 collection:** Run data collection on all 8 groups, capture routing telemetry
-2. **Analysis:** Compute expert activation statistics per group
-3. **Validation:** Check within/between-group overlap against success criteria
-4. **Documentation:** Report findings and implications for Phase 2 research
+The [experiment script](gsm8k_grouping.py) uses the [GSM8K loader](../../../phase_1/scripts/dataset_loaders.py).
+To reproduce the assignments, run `python phase_2/experiments/gsm8k/gsm8k_grouping.py`
+from the repository root. Compare `/tmp/gsm8k_groups_final.json` with [gsm8k_groups.json](gsm8k_groups.json).
