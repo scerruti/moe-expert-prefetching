@@ -4,6 +4,7 @@ Phase 1 sends every GSM8K and MBPP prompt through Qwen1.5-MoE-A2.7B and records 
 
 - [Data schema](docs/DATA_SCHEMA.md): every column, a real row and example queries
 - [Model decision](../PHASE_1_MODEL_DECISION.md): why this model, and why fp16
+- [Determinism check](docs/determinism_check.md): how much routing may change between orderings, and why
 - [Contributing](../CONTRIBUTING.md): test and review rules
 
 ## Setup
@@ -37,7 +38,7 @@ A full collection takes about 6 minutes on a Colab A100, plus setup. Peak GPU me
 Open [Phase1_Full_Collection_Colab.ipynb](notebooks/Phase1_Full_Collection_Colab.ipynb).
 
 1. Choose **Runtime → Change runtime type → A100 GPU**.
-2. Set `REF` in the settings cell. It defaults to the `integration/phase-1-validation` testing branch. The official collection will use `main` ([#135](https://github.com/scerruti/moe-expert-prefetching/issues/135)).
+2. Set `REF = "main"` in the settings cell. The default, `integration/phase-1-validation`, is an older testing branch without `run_settings.py`, so the collection cell stops with an import error.
 3. For a quick trial, set `SUBSET_SIZE = 20`. Leave it at `None` to collect every prompt.
 4. Run all cells. Look for `collection valid: True` under the collection cell.
 5. Check that the files reached Drive, then disconnect the runtime. Colab bills until you do.
@@ -50,7 +51,10 @@ Run this from the repository root:
 import logging
 import sys
 
-sys.path.insert(0, "phase_1/scripts")
+sys.path[:0] = [".", "phase_1/scripts"]
+from run_settings import apply_run_settings
+
+apply_run_settings()  # must come before anything that imports torch
 from full_pipeline import run_full_pipeline
 
 logging.basicConfig(level=logging.INFO)
@@ -76,9 +80,9 @@ The row count is the number of prompt tokens times 24 layers. All files together
 
 Use `full/` for analysis. The `determinism/` prompts are already in `full/`, so adding them would count them twice. They exist to show how much routing changes when different prompts share a batch.
 
-The notebook writes to `/content/phase1_<commit>/` instead. It adds `provenance.json` (commit, GPU, versions, timings and errors) and `batch_variance.txt`, then copies the folder to Drive.
+The notebook writes to `/content/phase1_<commit>/` instead. It adds `provenance.json` (commit, GPU, versions, timings and errors), `validation_report.json` (from the determinism check) and `batch_variance.txt`, then copies the folder to Drive.
 
-`validation_passed` means that every pass finished and every file is complete. The pipeline compares the rows in each batch with the tokenizer's token count, rejects NaN and infinite probabilities, and reads each file back to verify its checksums. It doesn't check determinism. That check is still in review ([#60](https://github.com/scerruti/moe-expert-prefetching/pull/60), [#134](https://github.com/scerruti/moe-expert-prefetching/issues/134)).
+`validation_passed` means that every pass finished and every file is complete. The pipeline compares the rows in each batch with the tokenizer's token count, rejects NaN and infinite probabilities, and reads each file back to verify its checksums. It doesn't check determinism. [determinism_validation.py](scripts/determinism_validation.py) does that separately, and only the notebook runs it. For a good collection, its report says "incomplete" until [#134](https://github.com/scerruti/moe-expert-prefetching/issues/134) connects it to the collection.
 
 ## How it works
 
@@ -98,6 +102,7 @@ Text in code formatting in the first column is a message from our code. `…` st
 | `Refusing to load … without a CUDA GPU` or `No GPU. Runtime → Change runtime type → A100 GPU` | The model needs about 29 GB and is very slow on a CPU, so the loader stops early. | Switch Colab to an A100. In a test, use the `qwen_model` fixture, which skips without a GPU. To load on a CPU anyway, set `MOE_ALLOW_CPU_MODEL_LOAD=1`. |
 | `Dependency versions do not match requirements.txt:` | Pytest checks every exact pin before it runs any test, and exits with code 4 on a mismatch. | Activate the right environment, then run `pip install -r requirements.txt`. |
 | `Missing or mismatched dependencies:` | `verify_environment.py` still expects torch 2.14.0 and transformers 5.17.0, so it rejects a correct install. | Ignore it. Run `test_pinned_versions.py` as shown in Setup. |
+| `The run settings were not applied.` or `… was imported before the run settings were applied` | Triton reads `TRITON_DEFAULT_FP_FUSION` once, when it starts, so it has to be set before torch is imported. | Start a new Python process or restart the session. Call `apply_run_settings()` first, as in the example above. |
 | `Code from an earlier run is still loaded` | The notebook kernel kept modules from another `REF`. | Choose **Runtime → Restart session**, then run all cells. |
 | `… already has data. Delete it, or collect from a different REF.` | The notebook won't overwrite an earlier collection. | Copy or delete that folder first. |
 | The GPU runs out of memory | Another model is still loaded, or the GPU has less than about 32 GB free. | Restart the session. On a smaller GPU, create `FullPipeline` directly with a lower `batch_size`. That changes which prompts share a batch, so a few near-tie decisions can differ. |
@@ -107,5 +112,4 @@ Text in code formatting in the first column is a message from our code. `…` st
 | `Routing captured for layers …` | A layer reported no routing, or an interrupted batch left old results behind. Nothing from this batch is written. | Create a new pipeline and run again. If it happens every time, the hooks no longer match the model's code. |
 | `… routing rows have NaN/inf probabilities` or `Batch at prompt … has … routing rows; expected …` | The batch has bad or missing rows, so the pass fails. Its file holds only the rows written before that. | Don't analyse that file. Fix the cause and collect again. |
 | `Schema mismatch in …` or `… has … rows, expected …` | The finished file isn't what the pipeline wrote, or it came from another version of the code. | Collect again. Check for a full disk first. |
-| `determinism_validation.py isn't in … yet` | The determinism check hasn't been merged ([#60](https://github.com/scerruti/moe-expert-prefetching/pull/60)). | Nothing. The notebook skips that step. |
 | A dataset or tokenizer download fails | Hugging Face may be down. | Check [its status page](https://status.huggingface.co), then try again. |

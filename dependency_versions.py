@@ -21,6 +21,7 @@ def pinned_requirements():
 
 
 def version_mismatches():
+    """Describe each exact pin that is missing or has another version. An empty list means they all match."""
     mismatches = []
     for package, pinned in pinned_requirements().items():
         try:

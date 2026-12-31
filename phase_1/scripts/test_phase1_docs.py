@@ -10,7 +10,9 @@ run_collection() with the toy Qwen2MoE. CPU only.
 import ast
 import inspect
 import json
+import os
 import re
+import subprocess
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -24,6 +26,7 @@ import pytest
 import full_pipeline
 from full_pipeline import PipelineStats, Prompt
 from parquet_storage import ROUTING_SCHEMA, RoutingParquetWriter
+from run_settings import APPLIED, RUN_SETTINGS
 from test_collection_scope import toy_pipeline
 
 pytestmark = pytest.mark.integration
@@ -231,6 +234,25 @@ def test_readme_example_stops_on_an_invalid_collection(monkeypatch):
         run_readme_example(monkeypatch, PipelineStats(errors=["Run 1: simulated failure"]))
 
 
+def test_readme_example_gets_as_far_as_loading_the_model(tmp_path):
+    """Run it for real, in a new process without the run settings that pytest applies (#133).
+
+    With no GPU visible, the model loader is the first thing that should stop it.
+    """
+    for source in [*REPO.glob("*.py"), REPO / "phase_1"]:
+        (tmp_path / source.name).symlink_to(source)
+    example = tmp_path / "example.py"
+    example.write_text("\n".join(code_blocks(section(README.read_text(encoding="utf-8"), "Run a collection"), "python")))
+    cleared = {*RUN_SETTINGS, APPLIED, "MOE_ALLOW_CPU_MODEL_LOAD"}
+    env = {name: value for name, value in os.environ.items() if name not in cleared}
+
+    result = subprocess.run([sys.executable, str(example)], cwd=tmp_path, env={**env, "CUDA_VISIBLE_DEVICES": ""},
+                            capture_output=True, text=True, timeout=120)
+
+    assert result.returncode != 0
+    assert "without a CUDA GPU" in result.stderr.splitlines()[-1], result.stderr
+
+
 # Troubleshooting
 
 def strings_in(source):
@@ -244,7 +266,7 @@ def strings_in(source):
 
 def messages_in_code():
     scripts = [p for p in (REPO / "phase_1" / "scripts").glob("*.py") if not p.name.startswith("test_")]
-    for path in [*scripts, REPO / "conftest.py", REPO / "dependency_versions.py"]:
+    for path in [*scripts, REPO / "conftest.py", REPO / "dependency_versions.py", REPO / "run_settings.py"]:
         yield from strings_in(path.read_text(encoding="utf-8"))
     for cell in json.loads(NOTEBOOK.read_text(encoding="utf-8"))["cells"]:
         if cell["cell_type"] == "code":
