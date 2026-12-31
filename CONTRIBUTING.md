@@ -88,3 +88,38 @@ Code is usually designed and tested for when things go right. In Phase 1, review
 - **Triton's FP fusion is set explicitly, to `TRITON_DEFAULT_FP_FUSION=1`** (`run_settings.py`, #133). Fusion changes results in the last bits, which can flip near-tie routing decisions (#114). Triton 3.9 fuses by default and 3.10 won't, so leaving it to the default would let a torch upgrade change routing with no change to our code. #140 found the setting doesn't change Qwen's routing on the current path; setting it keeps it that way after an upgrade. Triton reads it when it starts, so every entry point that runs the model calls `apply_run_settings()` before importing torch: the root `conftest.py` does it for every pytest run, and the collection notebook does it before its imports. It refuses a different value already in the environment, and refuses once torch is imported. `FullPipeline` won't collect without it. On a torch upgrade, the `gpu` test `test_fusion_routing.py` re-checks that fusion on and off give bitwise-identical routing.
 - **If the CPU check fails for a reason that isn't your code,** check whether the Hugging Face Hub is down: the tests download datasets and the tokenizer from it. Say so on the PR. Re-run the check once the Hub is back, or ask an admin to merge past it, noting why on the PR.
 - **Every PR fills in the acceptance-criteria table** in the PR template: each criterion, the test that proves it, and where it ran.
+
+## Decisions to Keep
+
+- **Model:** Qwen1.5-MoE-A2.7B in unquantized fp16, top-4 of 60 experts. See the [model decision](PHASE_1_MODEL_DECISION.md).
+- **Determinism:** identical batches must match bit for bit. Different batches may change near-ties only. See the [determinism decision](phase_1/docs/determinism_check.md).
+- **Versions:** exact pins in `requirements.txt`. The official collection runs on transformers 5.23, after #124.
+- **Phase 2 scope:** Qwen only, on issues #28 to #38. Issues #40 to #50 are closed duplicates.
+
+## Issues and Pull Requests
+
+**Titles:** `[I-<issue number>] <what it does>`, in sentence case, starting with a verb. A PR uses its issue's number. With no issue, it uses its own number. Don't repeat the number at the end.
+
+**Assignees:** when you start an issue, assign yourself and move it to In progress, in the same step. Issues in Backlog or Ready stay unassigned, unless the team has agreed to reserve one for someone (as with #121, #124 and #125). Closed issues keep the assignee of whoever did the work. A PR is assigned to its author.
+
+**Reviews:** one approval is the minimum, not the limit. An author who wants more than one approval, such as from both teammates on a change to shared code, says so in the PR, and it waits for them.
+
+**Labels:**
+
+| Kind | Labels | Rule |
+| --- | --- | --- |
+| Area | `Phase 1: …`, `Phase 2: …`, `CI`, `Dependencies`, `Developer Tools`, `Performance` | At least one, where one fits |
+| Type | `Type: …`, plus `bug` for defects | At least one |
+| Priority | `P0` (now) to `P3` (later) | One, on open items |
+| Order | `Order NN` | Issues only: position within the priority |
+| Status | See below | At least one on open items, none once closed |
+
+| Status | Meaning |
+| --- | --- |
+| `Ready` | Nothing blocks it |
+| `Blocked` | Waiting for another issue or PR |
+| `On Hold` | Paused by a project decision |
+| `Needs Triage` | Scope or need is unclear |
+| `Needs Review` | Has a PR that isn't approved |
+| `Needs GPU Validation` | GPU tests must pass at the PR's final commit |
+| `Awaiting Merge` | Approved, with its evidence in place |
