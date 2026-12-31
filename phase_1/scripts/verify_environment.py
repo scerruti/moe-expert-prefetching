@@ -57,7 +57,11 @@ def main() -> int:
         ensure_directory("data")
         ensure_directory("phase_1/scripts")
 
-    missing = check_dependencies()
+    try:
+        missing = check_dependencies()
+    except (OSError, ValueError) as error:  # the same errors stop pytest at startup
+        print(f"Cannot validate requirements.txt: {error}")
+        return 1
     if missing:
         print("Missing or mismatched dependencies:")
         for item in missing:

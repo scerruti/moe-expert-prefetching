@@ -57,6 +57,21 @@ def test_a_pin_that_does_not_match_is_reported(pin, problem, tmp_path, monkeypat
     assert problem in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("contents", [None, "torch>=2.0\n"], ids=["missing file", "no exact pin"])
+def test_requirements_without_a_usable_pin_do_not_pass(contents, tmp_path, monkeypatch, capsys):
+    """With no versions to compare, the check must fail and say why, not report a ready environment."""
+    requirements = tmp_path / "requirements.txt"
+    if contents is not None:
+        requirements.write_text(contents)
+    monkeypatch.setattr(dependency_versions, "REQUIREMENTS_PATH", requirements)
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT)])
+
+    assert verify_environment.main() == 1
+    output = capsys.readouterr().out
+    assert "Cannot validate requirements.txt: " in output
+    assert "Environment is ready" not in output
+
+
 def test_a_package_that_cannot_be_imported_is_reported(tmp_path):
     """The right version can still be a broken install. The report must give the real error."""
     (tmp_path / "tqdm.py").write_text('raise ImportError("simulated broken install")\n')
