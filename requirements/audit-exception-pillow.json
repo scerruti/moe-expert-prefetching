@@ -1,0 +1,15 @@
+{
+  "package": "pillow",
+  "version": "13.0.0",
+  "reviewed_on": "2026-12-24",
+  "remove_in": "the first Pillow release that fixes CVE-2026-137940",
+  "advisories": {
+    "CVE-2026-137940": {
+      "severity": "medium",
+      "source": "https://github.com/advisories/GHSA-rr9w-vmjp-9cg9",
+      "aliases": [
+        "GHSA-rr9w-vmjp-9cg9"
+      ]
+    }
+  }
+}
