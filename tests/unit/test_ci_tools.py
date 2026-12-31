@@ -51,6 +51,33 @@ def test_runner_preserves_failure_and_accepts_real_report(tmp_path, monkeypatch)
     assert run_tests.main() == 0
 
 
+@pytest.mark.parametrize("marker, status", [("trial_data", 0), ("network", 1)])
+def test_only_a_test_that_needs_the_trial_data_may_be_left_out(tmp_path, monkeypatch, marker, status):
+    source = tmp_path / "phase_1/scripts"
+    source.mkdir(parents=True)
+    (source / "example.py").write_text("VALUE = 1\n")
+    (tmp_path / "pytest.ini").write_text("[pytest]\npythonpath = phase_1/scripts\nmarkers =\n"
+                                         "    integration:\n    gpu:\n    network:\n    trial_data:\n")
+    (tmp_path / "test_example.py").write_text(f"""import pytest
+import example
+
+pytestmark = pytest.mark.integration
+
+
+def test_runs():
+    assert example.VALUE == 1
+
+
+@pytest.mark.{marker}
+@pytest.mark.skip(reason="the data is not here")
+def test_skips():
+    pass
+""")
+    monkeypatch.setattr(run_tests, "__file__", str(tmp_path / "scripts/run_tests.py"))
+    monkeypatch.setattr(sys, "argv", ["run_tests.py", "integration"])
+    assert run_tests.main() == status
+
+
 def test_audit_exception_never_covers_other_versions_packages_or_new_findings():
     exceptions = [
         {"package": "transformers", "version": "4.45.0", "advisories": {"KNOWN": {"aliases": ["ALIAS"]}}},

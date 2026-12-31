@@ -21,7 +21,7 @@ def main():
     coverage_report = reports / f"{args.level}-coverage.xml"
     report.unlink(missing_ok=True)
     coverage_report.unlink(missing_ok=True)
-    selector = "gpu" if args.level == "gpu" else f"{args.level} and not gpu"
+    selector = "gpu" if args.level == "gpu" else f"{args.level} and not gpu and not trial_data"
     result = subprocess.run(
         [
             sys.executable,

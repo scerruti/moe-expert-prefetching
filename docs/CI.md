@@ -76,7 +76,9 @@ source-security fixes moved into #123 so its security gate can pass before #124.
 ## Test levels
 
 Every test has exactly one level: `unit`, `integration`, or `e2e`. `gpu` and
-`network` are additional requirements. The root conftest classifies the existing
+`network` are additional requirements. `trial_data` marks the one test that needs the
+full trial data (414 MB, not in git). The runner leaves it out; with the data in
+place, run it with `python -m pytest -m trial_data`. The root conftest classifies the existing
 Phase 1 files, including startup checks and shared-model cleanup. New tests must
 declare a level. The existing exact dependency-pin startup guard still runs before
 collection, including when pytest starts from a nested directory.
