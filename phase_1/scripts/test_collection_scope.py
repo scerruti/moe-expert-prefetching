@@ -16,9 +16,10 @@ from collections import Counter
 from types import SimpleNamespace
 
 import pyarrow.parquet as pq
+import pytest
 import torch
 
-from full_pipeline import FullPipeline, Prompt, determinism_subset
+from full_pipeline import RUN_SEEDS, FullPipeline, Prompt, determinism_subset, run_full_pipeline
 from routing_test_helpers import make_capture, make_toy_qwen
 
 
@@ -160,20 +161,25 @@ def test_run_collection_runs_full_pass_once_then_subset_orderings(tmp_path):
     assert stats.validation_passed
 
 
-def test_more_orderings_than_seeds_is_refused_before_anything_runs(tmp_path, monkeypatch):
-    """Each ordering needs its own seed. This used to fail only after the full passes and every seeded ordering."""
-    import pytest
+@pytest.mark.parametrize("num_runs", [-1, 0, 1, len(RUN_SEEDS) + 1])
+def test_a_number_of_orderings_out_of_range_is_refused_before_anything_runs(num_runs, tmp_path, monkeypatch):
+    """The determinism check compares at least two orderings, and each ordering needs its own seed.
 
-    from full_pipeline import RUN_SEEDS, run_full_pipeline
-
+    Too many used to fail only after every seeded ordering had run. None at all used to pass validation.
+    """
     started = []
     monkeypatch.setattr(FullPipeline, "run_collection", lambda self: started.append(self))
 
-    with pytest.raises(ValueError, match="num_runs is 6, but RUN_SEEDS has 5 seeds"):
-        run_full_pipeline(num_runs=len(RUN_SEEDS) + 1, output_dir=tmp_path / "collection")
+    with pytest.raises(ValueError, match=f"num_runs is {num_runs}, but it must be from 2 to 5"):
+        run_full_pipeline(num_runs=num_runs, output_dir=tmp_path / "collection")
 
     assert started == []
     assert not (tmp_path / "collection").exists()
+
+
+@pytest.mark.parametrize("num_runs", [2, len(RUN_SEEDS)])
+def test_the_smallest_and_largest_number_of_orderings_are_accepted(num_runs, tmp_path):
+    assert FullPipeline(num_runs=num_runs, output_dir=tmp_path).num_runs == num_runs
 
 
 def test_failed_ordering_is_not_counted_as_completed(tmp_path):
