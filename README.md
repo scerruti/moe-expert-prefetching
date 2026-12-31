@@ -35,18 +35,20 @@ git clone https://github.com/scerruti/moe-expert-prefetching.git
 cd moe-expert-prefetching
 python3.13 -m venv venv
 source venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt -r requirements/ci-tools.in
 ```
 
-Keep the versions in `requirements.txt`. pytest refuses to start if an installed package doesn't match its pin.
+The second file has the CI tools, which some tests import. Keep the versions in `requirements.txt`. pytest refuses to start if an installed package doesn't match its pin.
 
 ## Run the tests
 
 ```bash
-python -m pytest -m "not gpu"
+python -m pytest -m "not gpu and not trial_data"
 ```
 
-GPU tests need the real model, so they run on Colab with `pytest -m gpu`. Run them at the PR's final commit when it changes GPU code or dependencies. The full suite needs an 80 GB A100. See [CONTRIBUTING.md](CONTRIBUTING.md#continuous-integration).
+The `trial_data` test needs a 414 MB dataset that isn't in git, so leave it out as CI does.
+
+GPU tests need the real model, so they run on Colab, on an 80 GB A100. Run them at the PR's final commit when it changes GPU code or dependencies. [CI commands and evidence](docs/CI.md#gpu-evidence) has the steps and how to record the result.
 
 ## Collect routing data
 
