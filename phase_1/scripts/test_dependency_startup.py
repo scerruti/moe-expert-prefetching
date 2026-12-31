@@ -40,7 +40,7 @@ def run_probe(tmp_path, requirement, installed=None, *, nested=False):
     test = directory / "test_probe.py"
     test.write_text(
         f"from pathlib import Path\nPath({str(marker)!r}).write_text('collected')\n"
-        "def test_selected_file():\n    assert True\n"
+        "import pytest\n@pytest.mark.unit\ndef test_selected_file():\n    assert True\n"
     )
     result = subprocess.run(
         [sys.executable, "-m", "pytest", str(test), "-q"],

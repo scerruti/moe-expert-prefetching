@@ -33,6 +33,10 @@ wheels/
 *.egg
 
 # Virtual environments
+.venv/
+reports/
+.coverage*
+!.coveragerc
 venv/
 ENV/
 env/

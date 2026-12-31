@@ -16,8 +16,11 @@ import subprocess
 import sys
 
 import numpy as np
+import pytest
 
 from routing_test_helpers import requires_gpu
+
+pytestmark = pytest.mark.integration
 
 PROBE = Path(__file__).resolve().parent / "fusion_probe.py"
 

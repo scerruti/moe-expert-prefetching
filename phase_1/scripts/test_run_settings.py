@@ -15,6 +15,8 @@ import sys
 
 import pytest
 
+pytestmark = pytest.mark.integration
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FUSION = "TRITON_DEFAULT_FP_FUSION"
 APPLIED = "MOE_RUN_SETTINGS_APPLIED"
@@ -127,9 +129,9 @@ def run_pytest_probe(tmp_path, **env_changes):
     marker = tmp_path / "collected.txt"
     test = tmp_path / "test_probe.py"
     test.write_text(
-        "import os\nfrom pathlib import Path\n"
+        "import os\nfrom pathlib import Path\nimport pytest\n"
         f"Path({str(marker)!r}).write_text('collected')\n"
-        f"def test_fusion_is_set():\n    assert os.environ[{FUSION!r}] == '1'\n"
+        f"@pytest.mark.unit\ndef test_fusion_is_set():\n    assert os.environ[{FUSION!r}] == '1'\n"
     )
     result = subprocess.run(
         [sys.executable, "-m", "pytest", str(test), "-q", "-p", "no:cacheprovider"],

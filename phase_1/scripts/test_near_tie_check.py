@@ -21,6 +21,8 @@ from determinism_validation import (
 from parquet_storage import ROUTING_SCHEMA
 from routing_test_helpers import QWEN_TOP_K, routing_row
 
+pytestmark = pytest.mark.integration
+
 # 8 toy experts, top 4. The gap between the 4th and 5th is what the check measures.
 CLEAR = [0.40, 0.25, 0.15, 0.10, 0.04, 0.03, 0.02, 0.01]          # gap 0.06
 NEAR_TIE = [0.40, 0.25, 0.15, 0.0905, 0.0895, 0.01, 0.005, 0.005]  # gap 0.001

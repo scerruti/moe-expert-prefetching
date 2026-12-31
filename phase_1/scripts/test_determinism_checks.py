@@ -9,10 +9,13 @@ import time
 
 import pyarrow as pa
 import pyarrow.parquet as pq
+import pytest
 
 from determinism_validation import DeterminismValidator
 from parquet_storage import ROUTING_SCHEMA
 from routing_test_helpers import QWEN_TOP_K, TOY_EXPERTS, routing_row
+
+pytestmark = pytest.mark.integration
 
 WINDOW = {"window": 0.003}
 
