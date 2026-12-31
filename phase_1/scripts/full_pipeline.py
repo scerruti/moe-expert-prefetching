@@ -27,6 +27,7 @@ from dataset_loaders import GSM8KLoader, MBPPLoader
 from forward_pass import BatchRouting, ForwardPassCapture
 from model_loader import ModelLoader
 from parquet_storage import ROUTING_SCHEMA, RoutingParquetWriter, verify_parquet
+from run_settings import require_run_settings
 from tokenizer import TokenizationPipeline
 
 logger = logging.getLogger(__name__)
@@ -35,6 +36,10 @@ logger = logging.getLogger(__name__)
 # it doesn't score the model on these benchmarks, so nothing is held out.
 GSM8K_SPLITS = ("train", "test")
 MBPP_SPLITS = ("train", "test", "validation", "prompt")
+
+# The datasets collected, in order. The validator is told these rather than
+# knowing them itself (#60 review, point 3).
+DATASETS = ("gsm8k", "mbpp")
 
 # Determinism check (#109): a stratified sample of each dataset, run in
 # num_runs randomized orderings. Phase 2's determinism verification (#29)
@@ -464,6 +469,10 @@ class FullPipeline:
            run in num_runs randomized orderings, written to
            output_dir/determinism/ for Phase 2's determinism check (#29).
         """
+        # Before loading anything: the entry point must have set Triton's settings
+        # before torch was imported (#133)
+        require_run_settings()
+
         logger.info("\n" + "=" * 60)
         logger.info("PHASE 1 FULL PIPELINE EXECUTION")
         logger.info("=" * 60)
@@ -509,7 +518,7 @@ class FullPipeline:
     def _collect(self) -> None:
         """Load the model and datasets, then run the full passes and the determinism orderings."""
         self.load_model()
-        datasets = dict(zip(("gsm8k", "mbpp"), self.load_datasets()))
+        datasets = dict(zip(DATASETS, self.load_datasets()))
 
         for dataset_name, prompts in datasets.items():
             if self._run_pass(
