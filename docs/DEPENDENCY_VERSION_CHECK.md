@@ -35,6 +35,7 @@ The environment uses Python 3.13.16 on macOS, with bitsandbytes excluded. The us
 - Version lookup uses the standard library's `importlib.metadata`. It does not import torch, Transformers or model-loading code.
 - CPU/CUDA local suffixes such as `+cpu` and `+cu126` remain allowed when the public version matches. This preserves the existing pin-test contract and its original assertion.
 - Only exact `==` pins are enforced here. Existing minimum-version requirements such as bitsandbytes and pytest remain outside this equality check; dependency installation still resolves those constraints.
+- Requirement lines are read with `packaging`, which pytest already requires (#137). Extras are ignored, and a pin whose environment marker doesn't match is skipped. Forms the guard can't compare stop pytest and name the line: `===`, `==1.*`, `==` combined with another specifier, a pinned local version such as `==1.0+cpu`, direct URLs, and pip options such as `-r` or `--hash`.
 - A minimal root `pytest.ini` anchors configuration discovery. A regression reproduced that a nested-directory invocation otherwise bypassed the root guard. No test paths are excluded by the config.
 - Phase 1 fixture imports move into the collection hook or fixture that needs them. An incompatible scientific library therefore cannot hide the intended pin diagnostic during initial conftest loading. GPU marking and fixture cleanup behavior are preserved.
 
