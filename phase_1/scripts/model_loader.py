@@ -33,6 +33,7 @@ class ModelConfig:
     MODELS = {
         "qwen1.5-moe-a2.7b": {
             "model_id": "Qwen/Qwen1.5-MoE-A2.7B-Chat",
+            "revision": "ec052fda178e241c7c443468d2fa1db6618996be",
             "router_gate_path": "mlp.gate",
             "num_experts": 60,
             "top_k": 4,
@@ -41,6 +42,7 @@ class ModelConfig:
         },
         "mixtral-8x7b": {
             "model_id": "mistralai/Mixtral-8x7B-Instruct-v0.1",
+            "revision": "602298b38fe326f77cfaa480a57cd0494aaf3bfb",
             "router_gate_path": "block_sparse_moe.gate",
             "num_experts": 8,
             "top_k": 2,
@@ -48,6 +50,7 @@ class ModelConfig:
         },
         "qwen3-vl-30b": {
             "model_id": "Qwen/Qwen3-VL-30B-A3B-Instruct",
+            "revision": "9c4b90e1e4ba969fd3b5378b57d966d725f1b86c",
             "router_gate_path": "mlp.gate",
             "num_experts": 128,
             "top_k": 6,
@@ -56,6 +59,7 @@ class ModelConfig:
         },
         "deepseek-v2-lite": {
             "model_id": "deepseek-ai/DeepSeek-V2-Lite",
+            "revision": "604d5664dddd88a0433dbae533b7fe9472482de0",
             "router_gate_path": "mlp.gate",
             "num_experts": 64,
             "top_k": 6,
@@ -113,6 +117,7 @@ class ModelLoader:
         """Load only the tokenizer (a few MB), padding on the left like load() does."""
         self.tokenizer = AutoTokenizer.from_pretrained(
             self.model_id,
+            revision=self.config["revision"],
             trust_remote_code=trust_remote_code,
             padding_side="left",
         )
@@ -160,6 +165,7 @@ class ModelLoader:
 
         self.model = AutoModelForCausalLM.from_pretrained(
             self.model_id,
+            revision=self.config["revision"],
             **load_kwargs
         )
 

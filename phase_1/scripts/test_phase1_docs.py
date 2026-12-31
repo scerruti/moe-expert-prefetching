@@ -26,6 +26,8 @@ from full_pipeline import PipelineStats, Prompt
 from parquet_storage import ROUTING_SCHEMA, RoutingParquetWriter
 from test_collection_scope import toy_pipeline
 
+pytestmark = pytest.mark.integration
+
 REPO = Path(__file__).resolve().parents[2]
 README = REPO / "phase_1" / "README.md"
 SCHEMA_GUIDE = REPO / "phase_1" / "docs" / "DATA_SCHEMA.md"
