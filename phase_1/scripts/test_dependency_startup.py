@@ -12,7 +12,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def run_probe(tmp_path, requirement, installed=None, *, nested=False):
-    for name in ("conftest.py", "dependency_versions.py", "pytest.ini"):
+    for name in ("conftest.py", "dependency_versions.py", "run_settings.py", "pytest.ini"):
         source = REPO_ROOT / name
         if source.exists():
             shutil.copyfile(source, tmp_path / name)
@@ -40,7 +40,7 @@ def run_probe(tmp_path, requirement, installed=None, *, nested=False):
     test = directory / "test_probe.py"
     test.write_text(
         f"from pathlib import Path\nPath({str(marker)!r}).write_text('collected')\n"
-        "def test_selected_file():\n    assert True\n"
+        "import pytest\n@pytest.mark.unit\ndef test_selected_file():\n    assert True\n"
     )
     result = subprocess.run(
         [sys.executable, "-m", "pytest", str(test), "-q"],

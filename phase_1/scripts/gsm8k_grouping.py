@@ -619,7 +619,7 @@ if __name__ == "__main__":
     print(f"  Range: {min(sizes)} - {max(sizes)} samples")
 
     print("\n✓ Criterion 3: Structured output format")
-    output_file = grouper.save_groups(output_path="/tmp/gsm8k_groups_final.json")
+    output_file = grouper.save_groups(output_path="gsm8k_groups_final.json")
     print(f"  Saved to: {output_file}")
 
     print("\n✓ Criterion 4: Group metadata captured")
