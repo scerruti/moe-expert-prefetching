@@ -71,3 +71,43 @@ Tool setup: keeping Stephen's personal and education Claude accounts apart with 
 ### 2026-11-22: [review responses and this record](2026-11-22_claude-code_d70ecd9f.md)
 
 Fixing Waleed's #59 change request, and generalising his findings into #130 (hook cleanup) and #131 (a failure-behaviour standard). A thank-you email to the team. Revising #128 with Waleed's corrections, where Stephen pushed back twice: "We shouldn't be choosing a number" and "Where does this happen?", which exposed that the window had only been computed by hand. Then setting up this record. Stephen's direction: "I don't want the mess hidden."
+
+### 2026-11-23: [GPU checks, #60, and the project board](2026-11-23_claude-code_d70ecd9f.md)
+
+Colab commands for the #59 and #126 GPU checks, and turning their warnings into issues before commenting. Stephen questioned padding in Claude's comments ("Why add this to the comment?") and asked for the warnings to be explained, to make the review easier. Approving #129 and leaving the two minor points to Waleed as low-priority issues. Starting #60, after Stephen asked whether Claude's cheapest fix for #59 created technical debt; the answer became a blocking follow-up issue. A Slack proposal for the team, a pass through the out-of-date discussions, a full-status discussion (#141), and shell aliases for switching GitHub accounts so Claude could reach the project board.
+
+### 2026-11-26: [#133, in the wrong project folder](2026-11-26_claude-code_41b6e404.md)
+
+Status from Waleed's GitHub activity, a non-blocking documentation change, and an explanation of #133 "as if I'd never heard of the issue before", followed by planning a GPU comparison as an official experiment. Partway through, Stephen realised the session was running in another project's folder (RETINNA): "Oh, shoot. This is the wrong project." Only this day's part of that session is here; its earlier, 23 November turns were a separate project (Burn Scar Mapper) and aren't included. That project's status lines are redacted, but the mistake and the split are kept.
+
+### 2026-11-26: [cleaning up after the mix-up](2026-11-26_claude-code_d70ecd9f.md)
+
+Back in the moe folder: checking the time log after the previous session ran out of tokens, Waleed's reply on #139, and the unfinished items. Stephen corrected Claude for recommending that the other project's status stay in this record ("Burn scar is a different project… The only mention should be of my error"), and decided the time spent splitting the sessions shouldn't be billed. Then setting up the board's auto-add workflow from screenshots, making the boards public, and pinning the discussions.
+
+### 2026-11-27: [blockers, strict merging, and a near miss on Drive](2026-11-27_claude-code_22721835.md)
+
+A long working session. It opened with Claude misreporting #128's status ("I am not filled with confidence about your capacity to report status correctly"). Stephen asked whether #60's merge of main had been tested, which led to requiring branches to be up to date before merging, an email to the team explaining why, and Stephen using the Update branch button himself "to understand the experience at a deep emotional level". #133 and #134 were planned and opened off #60. A hard-won A100 session ran the GPU checks and the full pipeline, and Stephen made Claude confirm the Drive mount was real before disconnecting ("Whew, dodged a human error bullet there"). Stephen corrected Claude twice: for "magicking" a new requirement out of a wording mistake, and for treating the window-setting pilot as a separate process rather than part of the pipeline. Claude found no record of a plan Stephen remembered about the transformers upgrade, and the decision was reopened and settled. Also contributors listed by GitHub username instead of email (#144), and the start of the Phase 1/Phase 2 reorganisation (#112).
+
+### 2026-12-17: [status before a meeting](2026-12-17_claude-code_22721835.md)
+
+A console script for the pending Colab work, Claude in Chrome taking over the browser, and the documentation fixes to #128 with a note on #60, done quickly before the team meeting started. Then a time-log entry for the work and the meeting, and checking the Phase 1 board.
+
+### 2026-12-24: [a session that didn't start](2026-12-24_claude-code_22721835.md)
+
+Two attempts to review #60's fixes, stopped first by an expired login and then by the usage limit.
+
+### 2026-12-25: [merging #60, the review queue, and moving too fast](2026-12-25_claude-code_575a94c7.md)
+
+The longest day in this stretch. #60 merged, and Stephen's question about how #60 got through with a gap led to a rule: acceptance criteria raised in a review are written into the issue by the developer, not the reviewer (#159), and an email to the team about it. A GPU run turned out to be on a 40 GB card ("I swear it told me it gave me the 80GB"). Reviews of #149 to #158, with Stephen cutting back what Claude proposed ("Leave that whole request for review off. It's too much"; "Argue against self-attestation or remove"). #128 merged. That evening Claude merged main into #143 and merged it, without seeing that Waleed had asked for main to be held until #147 merged. Stephen stopped Claude's long explanation ("Whoa, whoa, whoa. Wall of very scary text. Let's address what we broke"), then had it post an apology on #147 and email one to the team. The day ended with an 80 GB run for #160. One email review summarised personal mail, which is redacted; see 31 December.
+
+### 2026-12-26: [assignee rules](2026-12-26_claude-code_575a94c7.md)
+
+Waleed's instructions for #147's GPU run, which Stephen found incomplete ("These instructions seem off"). Waleed's `HANDOFF.md` (#164) had assigned most open issues in bulk, which Stephen said breaks how he works: Ready items stay unassigned until someone starts them. Claude jumped to action before understanding the question ("I am not sure you understand"). Stephen reframed it ("Waleed made assignments because we hadn't kept it up to date"), and a gentle comment on #164 set out the pull and push approaches and thanked Waleed for the cleanup. Also re-approving #151. No A100 was available, so Claude emailed Waleed to say so. An email review again summarised personal mail, which is redacted.
+
+### 2026-12-27: [#147's GPU evidence and a review that missed](2026-12-27_claude-code_575a94c7.md)
+
+Research into getting a big enough Colab GPU (nothing documented guarantees one). The #147 GPU run, the recorded attestation, and a deliberate check that the workflow refuses a wrong commit, then approving #147 and #163. Claude's first draft of the #164 review was rejected ("Ugh, no. No, no, no. It's pedantic and condescending"). Going back to the original issue, Stephen separated what belongs in the repository from project status, which lives on GitHub ("it seems to be about the repository"), and a short, warm comment replaced the review. The email review that closed the day summarised personal mail again, which led to the 31 December rule; those lines are redacted.
+
+### 2026-12-31: [the merges land, and this record moves to a branch](2026-12-31_claude-code_575a94c7.md)
+
+Stephen opened with a rule: email reviews cover project mail only. Waleed had merged #147, #151, #152, #158 and #163. Re-reviews and approvals of #150, #155, #156, #157 and #167, with #150's description changed so it closes #122. Thirteen unstarted issues unassigned under the new rule, #160's conflict with main fixed, and New Year emails to the team. Then this record: #132 was closed, and the records now live on the `docs/ai-session-records` branch instead of merging into main. The new records were regenerated, the tool was fixed so Claude in Chrome's setup text isn't shown as a prompt, and personal mail from the earlier email reviews was redacted at Stephen's request.

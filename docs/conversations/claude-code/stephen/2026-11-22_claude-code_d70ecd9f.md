@@ -1598,8 +1598,7 @@ I've redacted the 31 October turns. I also need to correct something I told you:
 I think this wording works. It says what happened and why it was taken out, and it stays in the record as an honest note of the lapse, without the details.
 
 The same topic came up in three other places, so I've handled those too:
-*[Line redacted at the user's request: personal, off-project.]*
-*[Line redacted at the user's request: personal, off-project.]*
+*[2 lines redacted at the user's request: personal, off-project.]*
 - **A scan for related terms** now finds nothing.
 
 These requests are saved in `~/moe-ai-log/drops.json`, so every re-run applies them. Is that wording right for you?
@@ -1743,3 +1742,1045 @@ You mean the transcript reviews. Here's the list, gathered from all 16 review re
 - Ran a command: Point the weekly job at system Python and retest it
 
 </details>
+
+**Claude:**
+
+Here's the list. It's in one checklist file, [CHECKLIST.md](~/moe-ai-log/CHECKLIST.md), and the weekly job now rebuilds it each run. It has **49 turns across 12 session-days**. Every one is kept unless you ask me to redact it.
+
+These are the ones I'd look at first:
+
+1. **Google Drive links:** 31 October, turns 76–77 in session 088b91b3 and turns 14–15 in 54acddb0. These turns contain links to the data folders. If those folders are shared with anyone who has the link, publishing the links in a public repo opens the data to everyone. You can either check their sharing settings or have me replace the links with "[Drive link]".
+2. **The whole 22 November session 599b2dbe** (turns 1, 2, 3, 5 and 11). It's about your two Claude accounts, how the hook separates them, and the Curriculum templates project. That's setting up tools for other projects, not moe. Keep it as part of the record, or redact it as off-project?
+3. **Time log and stipend emails on 7 November** (turns 16–23). These show you directing the emails, for example "Don't ask about makeup" and "don't refer to the offer email". Under your rule this is useful to show, and the pay figures are already redacted. Just check that the email drafts read the way you'd want them to in public.
+4. **29 October, turns 22–23:** "There is no frickin way I worked that many hours." This is exactly the kind of mess you said to keep. I'm only pointing it out so it doesn't surprise you.
+
+Most of the rest are false alarms. On 21 November, for example, "receipt" appears in my replies about the reimbursement. Skimming those is enough.
+
+While building the list I fixed one more bug: when a skill loaded, its instructions appeared as if you had typed them (11/12, turn 10). They're filtered out now. I also switched the weekly job to the Mac's built-in Python instead of the project's virtual environment, so it doesn't break if that environment is rebuilt, and retested it.
+
+To redact anything, tell me the session-day and turns, plus the reason to show in the record, like we did for 31 October.
+
+## Turn 48 (08:06)
+
+**User:**
+
+> Everything is fine.
+
+**Claude:**
+
+Then I'll write the summaries and open the draft PR. I'll start by pulling the prompts from each session-day, to see the shape of the work.
+
+<details><summary>1 tool call</summary>
+
+- Ran a command: Sample each session-day's prompts for the summaries
+
+</details>
+
+**Claude:**
+
+One more bug turned up: on 5 November, a background task's notification appears as if you'd typed it. I'll fix that, then read all of the prompts, not just the samples, so the summaries are accurate.
+
+<details><summary>1 tool call</summary>
+
+- Ran a command: Filter task notifications, then dump prompts for the big days
+
+</details>
+
+**Claude:**
+
+Reading every prompt turned up something the keyword flags missed. Before I write summaries, you need to see it.
+
+<details><summary>2 tool calls</summary>
+
+- Ran a command: Show the confidential and interpersonal turns in full
+- Ran a command: Find where the confidential conversation ends
+
+</details>
+
+**Claude:**
+
+Everything in the checklist is kept, as you said. But reading all the prompts turned up two exchanges that the keyword flags didn't catch. Both concern Waleed and Dvora, who will be able to read this repo, so they need your decision.
+
+**1. 31 October (session 088b91b3), turns 52–57.** You opened with "While that is running can we speak confidentially? I feel like I haven't kept this project organized very well."
+- **Turns 52–53:** your reflection, including "I think I am being thrown off by being unable to get timely reviews."
+- **Turn 54:** "Waleed had midterms this week, Dvora's been under the weather. Expectations, no, Waleed is an undergrad and Dvora is a teacher…"
+- **Turns 55–57:** what came out of it. The code walkthrough meetings, the block on Phase 2 until the reorganisation (#112), and your realisation that meeting the acceptance criteria hadn't meant tests had been run to prove it.
+
+This is valuable for the record. It shows where several of the project's process rules came from. But you asked for confidentiality at the time, and **turn 54 is about other people's private circumstances**, Dvora's health in particular. That isn't your mess to publish.
+
+**My suggestion:** keep 52–53 and 55–57, and redact only turn 54, as "*[Redacted at the user's request: other team members' personal circumstances.]*"
+
+**2. 19 November, turns 3–6.** You prepared to discuss Waleed's #120.
+- **Turn 3:** asking for a "compliment sandwich".
+- **Turn 5:** asking whether my wording read as a dig at Waleed.
+- **Turn 6:** "Did he generate 120 out of not wanting to approve the CI work as-is?"
+
+Turns 3 and 5 show you taking care with how feedback lands, which is worth keeping. Turn 6 is speculation about Waleed's motives, which he'd read in a public file.
+
+**My suggestion:** keep turns 3–5, and redact turn 6 as "*[Redacted at the user's request: speculation about a teammate's reasons.]*" Keeping it is also defensible, if you're comfortable with Waleed reading it.
+
+Should I redact turns 54 and 6 as suggested? Alternatively, keep everything, or redact the full 52–57 exchange.
+
+## Turn 49 (08:12)
+
+**User:**
+
+> Yes to personal circumstances. Show me exactly what we would redact in the second case.
+
+<details><summary>1 tool call</summary>
+
+- Ran a command: Redact turn 54 and show 19 November turn 6 in full
+
+</details>
+
+**Claude:**
+
+Turn 54 is now redacted. For 19 November, all of turn 6 would be replaced. Here it is exactly as it stands in the export:
+
+> ## Turn 6 (16:10)
+>
+> **User:**
+>
+> > But we are still waiting on Waleeds review and these issues don't impact that? Did he generate 120 out of not wanting to approve the CI work as-is?
+>
+> **Claude:**
+>
+> **Yes on the first point.** #119 is waiting only on Waleed's approval, and his findings on #58 and #59 don't affect it. […]
+>
+> **On #120, I can't tell his motive, but the record doesn't suggest he objected to the CI work:**
+> - **He approved #115** on 11 November. […]
+> - **#120 builds on #115 rather than replacing it.** […]
+> - **His description presents it as additional** […]
+> - **There are hints about what prompted it.** Each of his reviews on the 19th says his checks "used Python 3.11 / PyTorch 2.10 rather than the full pinned environment". […]
+>
+> So my best guess is he was building on #115, not working around it. But that's a guess. A neutral question at the meeting would settle it, for example: "What got you started on this? Was it something in the reviews or the audit?" That fits the "ask before telling" approach in your notes.
+
+If redacted, the turn would read only:
+
+> ## Turn 6 (16:10)
+>
+> *[Redacted at the user's request: speculation about a teammate's reasons.]*
+
+The redaction covers the whole turn, my reply included. Redaction works on whole turns or whole lines, and your question shares a line with the uncontroversial first half.
+
+Seeing it in full, I'd lean towards **keeping it**. The speculation is one question, and the reply answers it in Waleed's favour from the evidence, then suggests asking him instead of assuming. If Waleed read it, he'd see his work defended and a decision to ask him directly. The alternative is a redaction note that leaves him wondering what was said about him.
+
+Keep it or redact it?
+
+## Turn 50 (08:16)
+
+**User:**
+
+> Keep it, Waleed in the meeting discussed that he was adopting best practices for another project. I asked this question because I was trying to see if I had missed something 'root causish' that needed a more global correction. I think if we get the meeting notes where he explains it that will provide the context, otherwise this discussion serves as a placeholder.
+>
+> Using AI to attempt to understand motivations for change requests and new code is a very valid use that can augment being able to communicate directly to the person (sparse meeting schedule and asynchronous work.)
+
+**Claude:**
+
+I'll keep it, and I'll describe it in the summary the way you put it: using AI to understand the reasons behind a teammate's change, to check for a root cause. I'll note that the meeting is where Waleed explained it. I'll also add your point to the memory note, so future summaries describe that kind of use the same way.
+
+<details><summary>2 tool calls</summary>
+
+- Ran a command: Note the guidance, create a branch, and copy the transcripts in
+- Ran a command: Note the guidance, create a branch, and copy the transcripts in
+
+</details>
+
+**Claude:**
+
+Now the folder's README: the method, plus a summary of each session-day.
+
+<details><summary>2 tool calls</summary>
+
+- Wrote `[scratchpad]`
+- Ran a command: Link the session records from the conversations README
+
+</details>
+
+**Claude:**
+
+Before committing to the public repo, I'll run one final leak scan on exactly what's staged.
+
+<details><summary>1 tool call</summary>
+
+- Ran a command: Scan the staged records for any personal data
+
+</details>
+
+**Claude:**
+
+The only matches are bare mentions of the `~/Documents` folder name, with no file names, so they're harmless. Committing and opening the draft PR:
+
+<details><summary>1 tool call</summary>
+
+- Ran a command: Commit, push, and open the draft PR with both reviewers
+
+</details>
+
+**Claude:**
+
+I'll check the redaction count I put in the PR description:
+
+<details><summary>3 tool calls</summary>
+
+- Ran a command: Count the redaction notes in the committed records
+- Ran a command: Show which files contain the redaction notes
+- Ran a command: Correct the redaction count in the PR 132 description
+
+</details>
+
+**Claude:**
+
+I've kept 19 November turn 6, and opened a draft PR with the records: [#132](https://github.com/scerruti/moe-expert-prefetching/pull/132). Waleed and Dvora are both requested as reviewers.
+
+**What's in it:**
+- **16 sanitized transcripts** in `docs/conversations/claude-code/`, copied exactly as the script produced them.
+- **That folder's README:** how the files are made, and a summary of each day. Each summary covers the main work, then how AI was used and where it went wrong. They quote your corrections, like "Whoa nelly! Too fast", "WASTING MY TIME", "We shouldn't be choosing a number" and "I don't want the mess hidden". The 19 November summary describes the use the way you put it: checking for a root cause, with Waleed's explanation in the meeting as the context.
+- **An update to `docs/conversations/README.md`:** it links the records and says they must never be reformatted, with a reference to #125.
+- **A note for Waleed and Dvora in the description:** they appear in these records, and can ask for anything about them to be redacted.
+
+**Redactions:** three turns (31 October turns 54 and 85–91, and 1 November turn 2) and five single lines about the career material. Each is replaced in place by a note giving the reason. My first PR description miscounted these; I've corrected it.
+
+**Before marking it ready:**
+- **Read the summaries in the README.** I wrote the October ones from the prompts, not from rereading every reply, so check that they match your memory.
+- **Today's file only covers this morning, up to about 8 am.** The weekly job will pick up the rest in a later PR.
+- **The final leak scan is clean,** apart from three bare mentions of the `~/Documents` folder name, with no file names.
+
+I added to the memory note: reading a teammate's motives is a valid use of AI, but their personal circumstances stay redacted.
+
+## Turn 51 (08:20)
+
+**User:**
+
+> The description is broad, these are only my sessions. I wonder if we should share process in case anyone else wan't to contribute their work?
+
+**Claude:**
+
+You're right. Everything says "Claude Code sessions" as if they were the project's. They're yours, and the wording should say so. Sharing the process makes sense too: the record is more useful if Waleed and Dvora can add their own work, and the email you sent this morning has already opened that conversation for meetings.
+
+**Proposed changes to #132:**
+
+1. **Make it clear they're your sessions:**
+   - Move the files into a per-person folder: `docs/conversations/claude-code/stephen/`.
+   - Retitle the PR "Add Stephen's Claude Code session records", and change "how Stephen used…" in the folder README to say these are *his* sessions.
+   - Name the person in the main README's link too.
+2. **Put the tool in the repo:** `tools/ai_log/sanitize.py`. The script has nothing private in it. Each person's private-names list and redaction requests stay on their own machine (`private_terms.txt` and `drops.json`, which git would ignore).
+3. **Add a short "Adding your own sessions" section** to the folder README:
+   - **Contributing is voluntary.** Each person decides what of theirs is shared and what's redacted, and teammates can ask for anything about them to be redacted.
+   - **Claude Code users** run the script on their transcripts, read the review report, then open a PR into their own folder. The steps are about five commands.
+   - **Other tools** (ChatGPT, Gemini, Copilot): use the existing September format, a dated summary of the decisions and the reasons for them. The script only reads Claude Code transcripts.
+   - **Redaction rules:** the same for everyone. Never publish a teammate's personal circumstances, and mark every redaction with its reason.
+
+The weekly job and the archive stay private to your Mac; the guide wouldn't ask anyone else to set up a background job.
+
+One cost to consider: putting the script in the repo means it gets reviewed and tested like other code, and #125's Python formatting checks will apply to it. That's probably right for a tool others will run, but it makes #132 a code PR as well as a docs one. Alternatively, the tool could be a separate PR after #132.
+
+Should I make all three changes in #132, or fix the wording now and do the tool and guide as a separate PR?
+
+## Turn 52 (08:21)
+
+**User:**
+
+> Let's do it together and reduce their review workload.
+
+**Claude:**
+
+I'll check how the repo's tests are collected, so the tool's tests run in CI.
+
+<details><summary>4 tool calls</summary>
+
+- Ran a command: Check test collection settings and CI command
+- Read `~/moe-ai-log/sanitize.py` — **blocked by permission check**
+- Wrote `[scratchpad]`
+- Wrote `[scratchpad]`
+
+</details>
+
+**Claude:**
+
+The review reports name private terms and redaction counts, so they shouldn't land in the repo by mistake. I'll write them to the private config folder by default.
+
+<details><summary>1 tool call</summary>
+
+- Ran a command: Send review reports to a private folder by default
+
+</details>
+
+**Claude:**
+
+Now the tests: synthetic transcripts, with nothing real in them.
+
+<details><summary>2 tool calls</summary>
+
+- Wrote `[scratchpad]`
+- Ran a command: Run the sanitizer's tests
+
+</details>
+
+**Claude:**
+
+All 12 pass on the first run, so I'll check they can actually fail. First, one assertion is muddled, so I'll replace it with a direct check. Then I'll break the code on purpose and run them again.
+
+<details><summary>7 tool calls</summary>
+
+- Ran a command: Fix one assertion and check the tests catch deliberate bugs
+- Ran a command: Set up private config, update the weekly job, and diff the regenerated records
+- Ran a command: Check whether turn counts changed between versions
+- Ran a command: Compare the old and new checklists turn by turn
+- Ran a command: Move Stephen's records and summaries into a per-person folder
+- Ran a command: Rewrite the intro of Stephen's summaries page
+- Wrote `[scratchpad]`
+
+</details>
+
+**Claude:**
+
+I'll check that the guide's commands work exactly as written, and update the main README link and `.gitignore`.
+
+<details><summary>1 tool call</summary>
+
+- Ran a command: Test the guide's commands, update the README link and gitignore
+
+</details>
+
+**Claude:**
+
+The guide's commands work as written. Next, the full CPU suite, run the way CI runs it, and the leak scan again on the regenerated records:
+
+<details><summary>1 tool call</summary>
+
+- Ran a command: Run the CPU test suite and rescan the records
+
+</details>
+
+**Claude:**
+
+The CPU suite passes: 87 tests, which is main's 75 plus the 12 new ones. The leak scan finds nothing. Committing, and updating the PR:
+
+<details><summary>2 tool calls</summary>
+
+- Ran a command: Commit the restructure and tool, then push
+- Ran a command: Update the PR 132 title and description, then check CI
+
+</details>
+
+**Claude:**
+
+I've made all three changes in #132: [the PR](https://github.com/scerruti/moe-expert-prefetching/pull/132) now covers both your records and the tool for others.
+
+**1. The records are clearly yours.**
+- They're in `docs/conversations/claude-code/stephen/`, with your summaries page.
+- Each title reads "Stephen's Claude Code session, …".
+- The PR is retitled "Add Stephen's Claude Code session records, and a tool for anyone to add theirs".
+
+**2. The tool is in the repo,** as `tools/ai_log/`: the sanitizer, the checklist and 12 tests.
+- **Private settings stay outside the repo.** Each person's names list and redaction requests live in their own folder, and so do the review reports, since those name private terms. `.gitignore` also blocks those files, in case someone copies them in by mistake.
+- **It no longer skips problems silently,** following #131. Unreadable transcript lines are counted and reported, and a redaction request that doesn't match its record stops the run with an error.
+- **The tests can fail.** I broke the code five different ways, and each break made exactly one test fail.
+
+**3. The guide,** in `claude-code/README.md`, covers:
+- how the records are made;
+- the redaction rules for everyone: your own mess stays in, teammates' private lives stay out, every redaction is visible, and teammates can ask for redactions;
+- five steps to add your own Claude Code sessions;
+- what to do for other AI tools.
+
+I ran the guide's commands exactly as written, with a fresh config folder, and they worked.
+
+**Checks:**
+- **Regenerating the records changed nothing that matters.** The only changes are the titles, the header's link, and two path bugs in the old version, which had turned `~/moe-ai-log` into `-ai-log`. No turns were added or lost.
+- **The CPU suite passes locally:** 87 tests, which is main's 75 plus the 12 new ones.
+- **The leak scan finds nothing.**
+- **CI on the PR was still running** when I last checked.
+
+**The weekly job** now uses copies of the repo's scripts, with your settings, including the project-specific words, moved into your private folder. If the repo's scripts change, those copies need updating; a comment in the weekly script says so.
+
+The PR is still a draft. Once you've read the summaries, you can mark it ready for Waleed and Dvora.
+
+## Turn 53 (08:48)
+
+**User:**
+
+> Read which summaries?
+
+**Claude:**
+
+I mean the per-day summaries I wrote in [stephen/README.md](docs/conversations/claude-code/stephen/README.md), one short paragraph per session-day, 16 in all. They're the only part of the PR that isn't generated by the script, so they're the only part that could be wrong.
+
+The October ones (18–31 October) are the riskiest. I wrote them from your prompts without rereading my replies. These are the claims I'm least sure of:
+- **28 October:** that it was #56 you merged without approval, and that a backup email went to Dvora.
+- **29 October:** that the regression test and status document are #70 and #71.
+- **31 October (088b91b3):** that the data-quality issues were filed with tests, and the fp16 decision is #103.
+- **12 November:** that the repo switched to merge commits only that day.
+
+If you'd rather not read them all, I can check each claim against the full transcripts and the GitHub history myself, and fix anything wrong. You'd then only need to skim for tone. Should I do that?
+
+## Turn 54 (08:50)
+
+**User:**
+
+> where summaries
+
+**Claude:**
+
+They're on the PR's branch, not in your checkout, which is why my link didn't open anything. Your `~/moe` folder is on a different branch, so the file doesn't exist there.
+
+Here it is on GitHub: [stephen/README.md on the docs/ai-session-records branch](https://github.com/scerruti/moe-expert-prefetching/blob/docs/ai-session-records/docs/conversations/claude-code/stephen/README.md)
+
+You can also reach it from [PR #132](https://github.com/scerruti/moe-expert-prefetching/pull/132) under "Files changed", as `docs/conversations/claude-code/stephen/README.md`. The summaries are the 16 dated sections under "Sessions".
+
+## Turn 55 (08:56)
+
+**User:**
+
+> Summaries are good. I find it interesting that a summary include information I gave you from a meeting and not derived from the cotent though. Explain that decision.
+
+**Claude:**
+
+The 19 November summary ends: "In the meeting, Waleed explained he was adopting best practices from another project." You're right that this doesn't come from the 19 November session. You told me today.
+
+**Why I added it:** you said that if we got the meeting notes they would provide the context, and otherwise the discussion would serve as a placeholder. I wanted turn 6 not to stand alone, with a question about Waleed's motives and no answer, in a file he'll read. So I wrote the answer into the summary.
+
+**Why that was the wrong way to do it:**
+- **It breaks the rule I set for the summaries.** They're supposed to say what happened in that session, and that sentence describes a later meeting.
+- **It isn't attributed.** It reads like a fact from the record, but it's your account of what Waleed said, given three days later. It's not his words, and not from meeting notes.
+- **It hides the source.** A reader can't check it against the 19 November transcript, because it isn't there.
+
+**The fix:** keep the information, but say where it came from, and link to the record where you said it:
+
+> …and that the best way to find out was to ask. *(Added 22 November: Stephen noted that in the meeting, Waleed explained he was adopting best practices from another project. See the [22 November record](2026-11-22_claude-code_d70ecd9f.md).)*
+
+That way it's traceable to your words, in the record where you said them, and it's clearly marked as later context. If the meeting notes come in, the link could point to them instead.
+
+Alternatively, I could take the sentence out and leave the context to the meeting notes, if they come.
+
+Should I make it the attributed note?
+
+## Turn 56 (08:57)
+
+**User:**
+
+> For this case, because we don't know if we have meeting notes, I would like it left with the change proposed. Are there other cases where the summaries broke the rules?
+
+**Claude:**
+
+I'll make that change, then check every claim in the summaries against its own day's record.
+
+<details><summary>3 tool calls</summary>
+
+- Ran a command: Attribute the meeting note, then check summary claims against each record
+- Ran a command: Check the 28 Oct merge, 21 Nov rule, and #128 claims
+- Ran a command: Read the 21 Nov forwarding turn and the end of that day's record
+
+</details>
+
+**Claude:**
+
+I checked every claim in the 16 summaries against its own day's record. Most of them are there, PR numbers included. But three besides the one you caught don't hold:
+
+1. **28 October: "with a backup email."** The record shows you asked for the email text ("Give me the email text"), and I drafted it. There's no record that it was sent, so the summary overstates it.
+2. **21 November (the fork): "became #128."** The PR was opened in the last turn, but the record only shows "Open the decision document PR". The number isn't there, because the tool output is left out, and the session hit your usage limit right after. The number is correct, but it comes from GitHub, not the record.
+3. **The intro to your summaries:** "Claude Code deletes transcripts after 30 days, and they were gone before this record started." That's my inference, stated as fact. The 30-day cleanup is the likely reason the earlier sessions are missing, but nothing shows that's what happened.
+
+I'd fix them like this:
+
+1. "…and Claude drafted a backup email."
+2. "…became the decision-document PR, opened just as the session hit its usage limit (it's #128, per the next day's record)." The 22 November record does name #128, so the claim becomes traceable.
+3. "Sessions before 18 October 2026 aren't here; their transcripts were no longer on Stephen's Mac when this record started, most likely removed by Claude Code's 30-day cleanup."
+
+The 19 November meeting note is now the attributed version you approved, but only in my working copy so far; I'll commit it with these. Should I apply the three fixes and push everything together?
+
+## Turn 57 (09:01)
+
+**User:**
+
+> Apply those changes and then I approve the summaries.
+
+<details><summary>2 tool calls</summary>
+
+- Ran a command: Apply the summary fixes, commit and push
+- Ran a command: Check CI results on PR 132
+
+</details>
+
+**Claude:**
+
+I've applied the three fixes and committed them with the 19 November note, as [658614d](https://github.com/scerruti/moe-expert-prefetching/commit/658614d). That makes every claim in the summaries traceable to a record. CI passed on the previous two commits, and is still running on this one.
+
+The summaries are approved, so #132 just needs marking ready, which requests Waleed's and Dvora's review. Should I mark it ready now, or wait until CI on this commit passes?
+
+## Turn 58 (09:01)
+
+**User:**
+
+> Ready
+
+<details><summary>1 tool call</summary>
+
+- Ran a command: Mark PR 132 ready for review
+
+</details>
+
+**Claude:**
+
+[#132](https://github.com/scerruti/moe-expert-prefetching/pull/132) is marked ready for review, and Waleed and Dvora are both requested as reviewers. They'll get the review request through GitHub, so no email is needed. CI on the latest commit (658614d) was still running when I marked it, so I haven't seen that result yet.
+
+Next in the queue is correcting "only the router hook is model-specific" in #127 and in my comment on #112.
+
+## Turn 59 (09:04)
+
+**User:**
+
+> I want to send an email to waleed.
+>
+> Early on in the project Taylor asked if we wanted to have a Slack. I mentioned that I was concerned because Slack is blocked at my school and I wouldn't see the messages most days and basically vetoed the idea. I think that was a mistake. I think Waleed and I would benefit from a slack channel rather than depending on email for PRs and other information but I would still be unavailable during the day for the three remaining weeks of school this year. What does he think?
+
+**Claude:**
+
+Here's the draft. I haven't sent it.
+
+**To:** Waleed ([email])
+**Subject:** Slack?
+
+> Hi Waleed,
+>
+> Early on, Taylor asked if we wanted a Slack, and I basically vetoed it because Slack is blocked at my school and I wouldn't see messages most days. I think that was a mistake. You and I would probably do better with a Slack channel than with email for PRs and the back-and-forth around them.
+>
+> The catch is that I'd still be unavailable during the school day for the three weeks left before break. After that, I'd be much easier to reach.
+>
+> What do you think? Would a Slack channel help you, or is email working fine from your side?
+>
+> Stephen
+>
+> SPC/ca
+
+Two things to decide before sending:
+
+1. **"Before break":** you said "the three remaining weeks of school this year". I took that to mean until winter break, but correct it if you meant something else.
+2. **Dvora:** the email is only to Waleed, as you asked. Since a channel would change how the whole team talks, she might feel left out if she hears about it after the fact. You could copy her, or raise it with her separately once you know what Waleed thinks.
+
+Should I send it as is, or change either of those first?
+
+## Turn 60 (09:06)
+
+**User:**
+
+> My focus on Waleed is that he would benefit most. We would need to get Dvora's agreement but I have sent so much noise today this is a compromise to initially limit this discussion to the perceived stakeholders in the issue. We could add that as a next step.
+
+**Claude:**
+
+That makes sense. Here's the draft with that next step added. I haven't sent it.
+
+**To:** Waleed ([email])
+**Subject:** Slack?
+
+> Hi Waleed,
+>
+> Early on, Taylor asked if we wanted a Slack, and I basically vetoed it because Slack is blocked at my school and I wouldn't see messages most days. I think that was a mistake. You and I would probably do better with a Slack channel than with email for PRs and the back-and-forth around them.
+>
+> The catch is that I'd still be unavailable during the school day for the three weeks left before break. After that, I'd be much easier to reach.
+>
+> What do you think? Would a Slack channel help you, or is email working fine from your side? If you're interested, the next step would be to check with Dvora and Taylor before setting anything up.
+>
+> Stephen
+>
+> SPC/ca
+
+Should I send it?
+
+## Turn 61 (09:06)
+
+**User:**
+
+> Yes
+
+<details><summary>1 tool call</summary>
+
+- Used Gmail: send message
+
+</details>
+
+**Claude:**
+
+I've sent the Slack email to Waleed, with the SPC/ca line at the end.
+
+If he's interested, the next step is checking with Dvora and Taylor, as the email says.
+
+## Turn 62 (09:07)
+
+**User:**
+
+> OK, we can probably tackle one more small thing before I tap out on my 5 hour limit.
+
+**Claude:**
+
+The smallest one in the queue is Waleed's correction to #127: the amendment wrongly says only the router hook is model-specific. I'll find the sentence in #127 and in my #112 comment.
+
+<details><summary>2 tool calls</summary>
+
+- Ran a command: Find the wrong sentence in #127, #112, and Waleed's review
+- Ran a command: Read the "What Stays General" section of the decision doc
+
+</details>
+
+**Claude:**
+
+The wrong claim is in two places in #127. It's in the amendment itself (line 80), and that line points back to the original 30 October "What Stays General" list, which also calls data collection and determinism validation model-agnostic. I'd leave the original list alone, since it's the historical decision, and have the amendment say it's wrong. Here are the drafts.
+
+**1. Replacement for `PHASE_1_MODEL_DECISION.md` line 80:**
+
+> **What's model-specific today.** More than the router hook. Collection and validation still assume every decoder layer is an MoE layer: extraction expects a router event from every layer, and #59's row count is tokens × all decoder layers. A model with dense layers between its MoE layers fails even with the right gate hook. Waleed showed this with a tiny Qwen2MoE model with `decoder_sparse_step=2` (#127). So "What Stays General" above is wrong about data collection and determinism validation. The Phase 2 work covers:
+> - the router hook: the gate path (`layer.mlp.gate`), the top-k check, and the router's output format;
+> - which layers are routed, recorded as metadata;
+> - coverage and row-count checks based on the routed layers, not every decoder layer;
+> - each model's routing semantics, such as how it normalises the top-k probabilities;
+> - a memory check for each model added.
+>
+> Tokenization and storage are model-agnostic. The work is planned in the Phase 2 reorganisation (#112).
+
+**2. My #112 comment:** edit it so the wrong sentence is struck through, not deleted, and the correction follows it:
+
+> ~~**For the slice plan:** only the router hook is model-specific today…~~
+> **Corrected (thanks to Waleed, #127):** more than the router hook is model-specific. Collection and validation assume every decoder layer is routed, so the Phase 2 adapter also needs routed-layer metadata, coverage and row-count checks based on the routed layers, and each model's routing semantics. That's probably more than one walkthrough-sized slice. Part B (#124) already touches the output format for transformers 5.x.
+
+**3. Reply to Waleed on #127:**
+
+> Thanks Waleed, you're right, and the tiny `decoder_sparse_step=2` model makes it concrete. Corrected in COMMIT: the amendment now says collection and validation assume every layer is routed, notes that the original "What Stays General" list is wrong about them, and lists routed-layer metadata, coverage and count checks, and routing semantics as Phase 2 work. I've also corrected the same claim in my #112 comment. Could you take another look?
+
+Should I apply all three? COMMIT would be filled in with the real commit ID before the reply is posted.
+
+## Turn 63 (09:09)
+
+**User:**
+
+> Yes
+
+<details><summary>1 tool call</summary>
+
+- Ran a command: Correct the amendment in PR 127, commit and push
+
+</details>
+
+**Claude:**
+
+Now the #112 comment edit and the reply on #127:
+
+<details><summary>1 tool call</summary>
+
+- Ran a command: Correct the #112 comment, reply on #127, and re-request Waleed
+
+</details>
+
+**Claude:**
+
+I'll make sure #127's description doesn't repeat the claim:
+
+<details><summary>2 tool calls</summary>
+
+- Ran a command: Check PR 127's description for the same claim
+- Ran a command: Bring the PR 127 description in line with the correction
+
+</details>
+
+**Claude:**
+
+I've made all three corrections from Waleed's review of #127. There was also a fourth spot with the same claim, which I fixed to match.
+
+- **The amendment:** pushed as [49e695f](https://github.com/scerruti/moe-expert-prefetching/commit/49e695f). It now says collection and validation assume every decoder layer is routed, and that the original "What Stays General" list is wrong about them. It lists the Phase 2 work: the router hook, routed-layer metadata, coverage and row-count checks, routing semantics, and a memory check for each model. Waleed gets credit for the `decoder_sparse_step=2` test.
+- **[My #112 comment](https://github.com/scerruti/moe-expert-prefetching/issues/112#issuecomment-7070158251):** the wrong sentence is struck through, not deleted, with the correction and credit below it. I saved the original text in [c112_before.md]([scratchpad]).
+- **[Reply on #127](https://github.com/scerruti/moe-expert-prefetching/pull/127#issuecomment-7082626664):** posted with the real commit ID. I re-requested Waleed's review, so both he and Dvora are now listed.
+- **#127's description** repeated the claim, so I updated it to list the same Phase 2 work.
+
+When you're back, the queue continues with items 4 to 8: #105's fix section and milestone, the official-collection issue, the #112 comment on per-model calibration, the #110 comment, and the pointer on #114.
+
+The other things waiting:
+- **#132:** reviews from Waleed and Dvora, and CI on the last commit, which I haven't confirmed.
+- **#59:** the A100 test run, still waiting for a GPU.
+- **Your two emails:** the meeting-notes question to the team, and the Slack question to Waleed.
+
+## Turn 64 (09:11)
+
+**User:**
+
+> Are you saying there are two emails that have been drafted but not sent?
+
+**Claude:**
+
+No, both have been sent. I worded that badly. By "the two emails" I meant waiting for replies:
+
+- **The meeting-notes email** went to Waleed, Dvora and Taylor this morning.
+- **The Slack email** went to Waleed just now.
+
+There are no unsent drafts.
+
+## Turn 65 (09:12)
+
+**User:**
+
+> Did you see the bounce?
+
+<details><summary>5 tool calls</summary>
+
+- Used Gmail: search threads
+- Used Gmail: get thread
+- Used Gmail: get thread
+- Used Gmail: search threads
+- Used Gmail: get message
+
+</details>
+
+**Claude:**
+
+Her correct address is **[email]**, with the dot. Her own messages come from that address, and the thank-you email reached her.
+
+**What went wrong:** for the meeting-notes email, I copied the addresses from Gmail *search* results, and those display addresses with the dots removed. For the thank-you email I'd used the address as it appears on her messages. I also didn't check for bounces after sending, so I missed it until you asked. I'll save both lessons: take addresses from the message itself, and check for a bounce after every send.
+
+**To fix it,** I'd forward the original email to Dvora alone at the correct address, with this note:
+
+> Hi Dvora,
+>
+> Resending this. My first try went to the wrong address and bounced.
+>
+> Stephen
+>
+> SPC/ca
+
+Waleed and Taylor already have it, so it only needs to go to her. The Slack email went only to Waleed, so it isn't affected.
+
+Should I send the forward?
+
+## Turn 66 (09:13)
+
+**User:**
+
+> Is there any chance someone would reply all to the original?
+
+**Claude:**
+
+Yes. If Waleed or Taylor replies all to the original, the reply goes to the bad address, so they'd get a bounce and Dvora would miss the reply. A forward to her alone wouldn't fix that, and it would split the conversation into two threads.
+
+A better fix is a reply-all on the original thread, adding her correct address:
+
+**To:** Waleed, Taylor, Dvora ([email]), in the same thread
+
+> Adding Dvora at her correct address. My first message bounced for her. Please reply to this one so she's included.
+>
+> Stephen
+>
+> SPC/ca
+
+Anyone replying to this latest message will include Dvora's correct address. Someone could still pick the original message in the thread and reply to that, but the note asks them not to, and it's the newest message, so it's the one they'd normally reply to.
+
+Should I send it?
+
+## Turn 67 (09:13)
+
+**User:**
+
+> Yes
+
+<details><summary>1 tool call</summary>
+
+- Used Gmail: reply
+
+</details>
+
+**Claude:**
+
+Now the bounce check I said I'd do after every send:
+
+<details><summary>2 tool calls</summary>
+
+- Used Gmail: get thread
+- Used Gmail: search threads
+
+</details>
+
+**Claude:**
+
+No new bounce. The reply went to Waleed, Taylor and Dvora's correct address, and it quotes the original email, so Dvora gets the full message. I'll save the lesson:
+
+<details><summary>2 tool calls</summary>
+
+- Wrote `[claude config]`
+- Edited `[claude config]`
+
+</details>
+
+**Claude:**
+
+I sent the reply-all on the original thread, so Dvora now has the meeting-notes email. It went to Waleed, Taylor and Dvora's correct address, [email], and quotes the original message in full. No new bounce came back.
+
+I've saved two lessons to memory: take addresses from the messages themselves, because Gmail search results drop the dots, and check for a bounce after every send.
+
+**This morning's other emails** are fine. The thank-you email used her correct address and didn't bounce, and the Slack email went only to Waleed.
+
+## Turn 68 (09:20)
+
+**User:**
+
+> We are at 96% of the five hour limit. I have not been able to get an A100. What is the priority of the remaining items favoring unblocking others.
+
+**Claude:**
+
+Here's the order I'd take them in, putting first whatever someone else is waiting on:
+
+1. **#59, ask for review without the GPU run.** This was the fallback you set if you couldn't get an A100. Waleed can review on the CPU evidence, with a clear note that the 13 GPU tests haven't run at a6d642a yet and will run before merge. It's one comment, and #59 is blocking #60 and the official collection.
+2. **#129, request reviews from you and Dvora, then review it yourself.** Waleed is waiting on it. Your one real question is whether the new `accelerate` pin needs a GPU run. If it does, it can share the A100 session with #59.
+3. **#120, ask Waleed whether to close it** now that #123–#125 replace it. It's a one-line comment, and it clears his open-PR list.
+4. **#60, your rework:** port the validator commits and implement the root-change check with the computed window, against #8's new criteria. It's the biggest item, and it unblocks the official collection.
+5. **The remaining tidy-up (items 4–8):** #105's fix section and milestone, the official-collection issue, and the comments on #112, #110 and #114. Nobody is blocked on these.
+6. **#131, your documentation PR.** Nobody is waiting on it either.
+
+Already waiting on others: #127, #128 and #132 for Waleed and Dvora, plus replies to your two emails. The Monday/Tuesday check on reviews still stands.
+
+With the limit nearly used up, item 1 is the one worth doing now. Should I draft the #59 comment?
+
+## Turn 69 (09:22)
+
+**User:**
+
+> 1. Yes 2. Yes 3. Yes 
+> Give me a link to review 129
+
+<details><summary>1 tool call</summary>
+
+- Ran a command: Comment on #59 and #120, and request reviews on #129
+
+</details>
+
+**Claude:**
+
+I've done all three:
+1. **#59:** [comment posted](https://github.com/scerruti/moe-expert-prefetching/pull/59#issuecomment-7082791075) asking Waleed and Dvora to review on the CPU evidence. It says the 13 GPU tests haven't run, and that #59 won't merge until they pass.
+2. **#129:** you and Dvora are now requested as reviewers.
+3. **#120:** [comment posted](https://github.com/scerruti/moe-expert-prefetching/pull/120#issuecomment-7082791309) asking Waleed whether to close it or keep it as a reference, and noting it shouldn't merge.
+
+**To review #129:** https://github.com/scerruti/moe-expert-prefetching/pull/129/files
+
+Start with `dependency_versions.py`, then the root `conftest.py`, then `test_dependency_startup.py`. The one question to raise is whether adding the `accelerate` pin needs a GPU run. If it does, it can go in the same A100 session as #59's tests.
+
+## Turn 70 (09:29)
+
+**User:**
+
+> "The one question to raise is whether adding the accelerate pin needs a GPU run."
+>
+> Does it? The test itself says CPU
+
+**Claude:**
+
+Probably not. The CPU test is good evidence, but it doesn't cover everything the pin changes.
+
+**What the CPU test proves:** `test_accelerate_loading.py` loads a tiny Qwen checkpoint with `device_map` on the CPU, and checks the output exactly against a normal load. That proves the pinned `accelerate` version supports the loading path our code uses. That's the claim #129 makes, and the test backs it.
+
+**What it doesn't prove:** the real runs happen on Colab, which already has some version of `accelerate` installed. The pin replaces that version for the GPU runs, and a GPU load is different. It puts the full 29 GB model on CUDA, which is where version mismatches with torch and CUDA, or memory differences, would show up. A tiny model on the CPU can't test any of that.
+
+**So:** a dedicated GPU run isn't needed to approve #129. The risk is small, and the next GPU run after #129 merges will check it anyway. One thing worth asking Waleed in your review is whether he knows which `accelerate` version Colab currently has. If it matches the pin, the GPU path doesn't change at all. If it doesn't, flag that the first GPU run after merge should be checked for loading problems.
+
+## Turn 71 (09:30)
+
+**User:**
+
+> What if someone changes a pin later? Couldn't that break the system without failing CI because no GPU checks were done?
+
+**Claude:**
+
+Yes, that's a real gap. CI only runs on the CPU, so a pin change can break model loading on the GPU, or change routing results, with every check still green. #126 already showed that changing the transformers version changes about 2% of routing decisions, and a CPU test would never catch that.
+
+It also changes my answer about #129. Its checklist says no GPU run was needed because "no loader or GPU execution code changed". But a dependency change *is* a change to what runs on the GPU. If we adopt the rule, #129 should get a GPU run too, in the same A100 session as #59, so it costs nothing extra.
+
+**A fix that fits what's planned:** #123 (CI part A) already adds GPU attestation, where a person records a Colab GPU run against a PR's commit. It could be made mandatory for dependency changes:
+
+> **Acceptance criterion for #123:** if a PR changes `requirements.txt` or the dependency locks, CI fails unless there's a GPU attestation for that PR's final commit. A test PR that changes a pin without attestation fails, linked in the PR.
+
+The PR template and `CONTRIBUTING.md` would then say that dependency changes count as GPU-path changes.
+
+Should I add that criterion to #123, and raise the #129 point in your review? If you'd rather do your review yourself, I can just add it to #123.
+
+## Turn 72 (09:31)
+
+**User:**
+
+> Go ahead. What about the rest of the review.
+
+<details><summary>2 tool calls</summary>
+
+- Ran a command: Read issue 123's acceptance criteria
+- Ran a command: Read PR 129's full diff
+
+</details>
+
+**Claude:**
+
+I'll check one edge case in the pin parser against the actual `requirements.txt`, and add the criterion to #123:
+
+<details><summary>1 tool call</summary>
+
+- Ran a command: Check requirements for extras or markers, and update issue 123
+
+</details>
+
+**Claude:**
+
+I've added the dependency-change criterion to #123, with the reason (CPU-only CI, and #126's 2% routing change). The original text is saved in [i123_before.md]([scratchpad]).
+
+**The rest of #129:** I read the full diff. It's solid work.
+
+**Strengths, worth saying in your review:**
+- **The tests run pytest for real.** Each test starts pytest as a subprocess with fake package metadata, so they check actual startup behaviour without uninstalling anything. A file written at import time proves that a bad environment stops pytest before any test is collected.
+- **It was test-first:** 5 failures before the change, all passing after.
+- **It caught a subtle bypass.** Running from a nested folder skipped the check, so the PR adds a root `pytest.ini` to stop that, and has a test with fake `torch` and `model_loader` modules that fail if they're imported too early.
+- **Failures are loud and specific,** following #131: one message listing every missing or mismatched package, then exit code 4. Bad pin files are errors too.
+
+**Points to raise:**
+1. **GPU run (blocking):** dependency changes count as GPU-path changes, as above. Ask for a GPU run at the final commit, in the same A100 session as #59, and point to the new #123 criterion.
+2. **The pin parser (nit, not a current bug):** it splits on `==`. A future line like `pkg[extra]==1.0` or `pkg==1.0; python_version < "3.12"` would be misread and reported as "not installed" or as a mismatch. Today's `requirements.txt` has neither, so a comment or a test documenting the limit is enough. Using `packaging.requirements` would handle both.
+3. **It applies to every test run (worth knowing, not a problem):** the check runs for *all* pytest runs, including #132's `tools/ai_log` tests, which need no scientific packages. That's consistent with the strict policy chosen on 21 November. Just confirm it's intended.
+4. **Merge order with #123:** the PR says #123 will have to regenerate its locks and merge its pytest settings into this `pytest.ini`. Agree that order in the review, so Waleed isn't surprised.
+
+**My recommendation:** request changes for point 1 only, and mention 2 to 4 as comments.
+
+It's your review, so submit it under your name. Paste from the points above, or tell me to post it as your review. If I post it, it will say it was drafted with Claude.
+
+## Turn 73 (09:33)
+
+**User:**
+
+> I need convincing that 2 shouldn't be fixed now.
+
+**Claude:**
+
+I'll make the case, but it's a judgement call, not a clear-cut one.
+
+**The case for leaving it:** the gap can only cause false failures, never false passes. Every input the parser misreads makes the check fail loudly:
+
+| Future line | What the parser does | Result |
+|---|---|---|
+| `pkg[extra]==1.0` | looks up a package called `pkg[extra]` | "not installed", tests stop |
+| `pkg==1.0; python_version < "3.12"` | compares against `1.0; python_version…` | "found 1.0", tests stop |
+| `pkg==1.0 --hash=…` | compares against `1.0 --hash=…` | mismatch, tests stop |
+
+So the check can't be fooled into letting a wrong environment through. The worst case is that whoever adds a line like that gets a confusing error naming that line, the first time they run the tests, and fixes it then. That's the "fail loudly" standard working as intended. Nothing in the project needs extras or markers today, so fixing it now means building for a case that may never come up. It would also mean asking Waleed for another round on a PR that's otherwise ready.
+
+**The case for fixing it now:**
+- **It's small.** `packaging` is already installed, because pytest depends on it. `packaging.requirements.Requirement` parses extras and markers properly. It's about 10 lines and two more of his subprocess-style tests.
+- **The error would be misleading.** "not installed" for a package that *is* installed costs someone time to diagnose.
+- **It's easier now.** Waleed has all the context today; whoever hits it later won't.
+
+**My recommendation:** non-blocking. It fails safe, which is the property that matters for a guard. But the fix is cheap enough that it's reasonable to *offer* it as a suggestion: "if you're touching this again for the GPU run, consider `packaging.requirements`; otherwise a comment noting the limit is fine." He's already making changes for point 1, so it might just get done.
+
+If you think a misleading error is itself a defect worth blocking on, that's defensible too. Do you want it blocking or not?
+
+## Turn 74 (09:35)
+
+**User:**
+
+> Non blocking but highly encouraged if he needs to touch the code again. Repeat your updated proposal
+
+**Claude:**
+
+Here's the updated review for #129. Since only point 1 blocks, it's a **request changes** review.
+
+---
+
+**Request changes for one item (point 1). The rest are comments.**
+
+This is solid work. The tests run pytest for real, as a subprocess with fake package metadata, so they check actual startup behaviour without touching the real environment, and the file written at import time proves a bad environment stops before collection. Writing the tests first (5 failures before, all passing after) is exactly the process we want. Catching the nested-folder bypass, and the test with fake `torch` and `model_loader` modules, are good finds. The failure messages are loud and specific, which fits #131.
+
+1. **GPU run at the final commit (blocking).** A dependency change is a change to what runs on the GPU, even when no loader code changes. CI only runs on the CPU, and #126 showed that a version change can change about 2% of routing decisions with every check still passing. Please run the GPU tests at the final commit. They can go in the same A100 session as #59's. I've added this as a criterion for all dependency changes in #123.
+
+2. **The pin parser (not blocking, but highly encouraged if you touch the code again).** Splitting on `==` misreads lines like `pkg[extra]==1.0` or `pkg==1.0; python_version < "3.12"`, and reports them as "not installed" or as a mismatch. It fails safe, since it can't let a wrong environment through, but the error would be misleading. `packaging` is already installed with pytest, and `packaging.requirements.Requirement` handles extras and markers. If you don't change the code again, a comment noting the limit is fine.
+
+3. **It applies to every test run.** The check runs before *every* pytest run, including tests that need no scientific packages, such as `tools/ai_log` in #132. That's consistent with the strict policy we chose on 21 November. Just confirming it's intended.
+
+4. **Merge order with #123.** Agreed: this lands first, and #123 regenerates its locks for `accelerate` and adds its pytest settings to this `pytest.ini`.
+
+---
+
+Should I post it as your review, with a "Drafted with Claude" note, or will you post it yourself?
+
+## Turn 75 (09:37)
+
+**User:**
+
+> Post
+
+<details><summary>1 tool call</summary>
+
+- Ran a command: Post Stephen's request-changes review on PR 129
+
+</details>
+
+**Claude:**
+
+I've posted your review on [#129](https://github.com/scerruti/moe-expert-prefetching/pull/129), and #129 now shows "changes requested". Only the GPU run at the final commit blocks; the pin parser is marked non-blocking but highly encouraged, and the other two points are comments. The review ends with a "Drafted with Claude" note.
+
+That covers the items you approved before the limit. Still waiting on others:
+- Waleed's and Dvora's reviews of #59, #127, #128 and #132, plus Dvora's of #129.
+- Waleed's answer on closing #120.
+- Replies to your two emails.
+- An A100 for #59's 13 GPU tests and #129's GPU run, which can share one session.
+
+Today's time log row covers only up to about 7:30 am, so it will need updating when you log next.
+
+## Turn 76 (09:37)
+
+**User:**
+
+> Try to update the time log, I suspect we will run out of tokens
+
+<details><summary>3 tool calls</summary>
+
+- Ran a command: Get the current time
+- Used Google Sheets: update values
+- Used Google Sheets: get values
+
+</details>
+
+**Claude:**
+
+I've updated today's time log row to **3.5 hours**, from your first message at 06:01 to 09:37, and the total is now **84.25**. The notes now cover the whole day: the #59 fix, #130 and #131, the three emails, #128, the acceptance-criteria edits to #8, #123 and #125, the #127 correction, the session records and tool (#132), your review of #129, and the Colab runbook.
+
+If you do any more today, the row will need updating again.
+
+## Turn 77 (09:38)
+
+**User:**
+
+> Take 30 minutes out. I took a break to make waffles.
+
+<details><summary>1 tool call</summary>
+
+- Used Google Sheets: update values
+
+</details>
+
+**Claude:**
+
+I've taken 30 minutes off for the waffle break, so today's time log row is now **3 hours**. The total should now be **83.75**; I haven't re-read the sheet to confirm.
+
+## Turn 78 (10:42)
+
+**User:**
+
+> Tasks?
+
+**Claude:**
+
+Here's what's left, starting with what unblocks other people.
+
+**Yours to do:**
+1. **Get an A100,** and run #59's 13 GPU tests and #129's GPU run in one session.
+2. **The #60 rework:** port the validator commits from the frozen integration branch, then implement the root-change check with the computed window, following #8's new criteria. It's the biggest item, and it unblocks the official Phase 1 collection.
+3. **Smaller follow-ups:** #105's fix section and milestone, a new issue for the official collection, and comments on #112 (per-model calibration), #110 (§1.2) and #114.
+4. **#131,** your documentation PR (`CONTRIBUTING.md` and the PR template).
+
+**Waiting on others:**
+- **Reviews from Waleed and Dvora:** #59, #127, #128, #132, and Dvora's review of #129.
+- **Waleed:** #129 changes (GPU run, optional pin parser) and his answer on closing #120.
+- **Email replies:** meeting notes from the team, and Slack from Waleed.
+
+**Scheduled:**
+- **Monday 23 or Tuesday 24 November:** check for review responses, and email only if there are none.
+- **Sunday 6 pm:** the weekly session-record job runs. After that, review the exports and ask me to update the summaries in a PR.
+- **Pending decision:** whether to collect on transformers 4.45 now or wait for the upgrade (#124).

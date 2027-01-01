@@ -175,6 +175,7 @@ TAG_BLOCKS = [
     re.compile(r"<ide_opened_file>.*?</ide_opened_file>", re.S),
     re.compile(r"<command-[a-z-]+>.*?</command-[a-z-]+>", re.S),
     re.compile(r"<local-command-[a-z-]+>.*?</local-command-[a-z-]+>", re.S),
+    re.compile(r"<browser_instruction>.*?</browser_instruction>", re.S),  # Claude in Chrome's setup text
 ]
 PASTE = re.compile(r"<pasted_content[^>]*>(.*?)</pasted_content[^>]*>", re.S)
 NOT_TYPED = ("This session is being continued",  # compaction summary

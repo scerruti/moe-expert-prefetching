@@ -4,6 +4,8 @@ How team members used Claude Code, an AI coding assistant, to do this project's 
 
 - [**Stephen**](stephen/README.md): 18 October 2026 onwards
 
+The records live on the `docs/ai-session-records` branch and aren't merged into `main`, so they don't add to the project's code history.
+
 The records document the process honestly, including the misunderstandings, mistakes, corrections and admin work, not just the results. Contributing is voluntary. Each person decides what of theirs is shared.
 
 ## How the records are made
@@ -54,7 +56,7 @@ You need Python 3.9 or later; the script uses only the standard library.
 
 4. **Review everything before you commit.** `python tools/ai_log/checklist.py ~/moe-ai-log/reviews` lists the turns flagged for a redaction check, but the automatic redaction can miss things, so read your records too. To redact something, add it to `drops.json` and run step 3 again.
 
-5. **Add a `README.md` in your folder,** with a short summary of each day: the main work, then how AI was used, including where it went wrong. Then open a PR, with your teammates as reviewers.
+5. **Add a `README.md` in your folder,** with a short summary of each day: the main work, then how AI was used, including where it went wrong. Then open a PR into the `docs/ai-session-records` branch, not `main`, with your teammates as reviewers.
 
 ## Other AI tools
 

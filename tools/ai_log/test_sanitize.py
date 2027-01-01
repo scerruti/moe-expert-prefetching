@@ -118,12 +118,14 @@ def test_text_the_user_did_not_type_is_not_shown_as_a_prompt(tmp_path, config_di
         prompt(0, "Base directory for this skill: /x\nSkill instructions"),
         prompt(1, "<task-notification>done</task-notification>"),
         prompt(2, "This session is being continued from a previous conversation"),
-        prompt(3, "Real question <system-reminder>hidden</system-reminder>"),
+        prompt(3, "<browser_instruction># Browser setup\nGuidelines</browser_instruction>\n"
+                  "Real question <system-reminder>hidden</system-reminder>"),
         reply(4, [text("Answer.")]),
     ])
     md = record(run(tmp_path, config_dir, [s]))
     assert md.count("**User:**") == 1
     assert "> Real question" in md and "hidden" not in md and "Skill instructions" not in md
+    assert "Browser setup" not in md and "Guidelines" not in md
 
 
 def test_a_blocked_action_is_marked(tmp_path, config_dir):
